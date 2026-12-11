@@ -1,9 +1,12 @@
 import {
+  COMBINED_SCALE_SINCE,
   carryForwardLosses,
   iisClosureTax,
   iisContributionDeduction,
   iisMinimumHoldingYears,
+  investmentTaxRegime,
   ndflBroker,
+  ndflInvestment,
   netBrokerResult,
 } from "@/lib/tax";
 
@@ -109,5 +112,89 @@ describe("carryForwardLosses", () => {
 describe("netBrokerResult", () => {
   it("nets profit of one account against loss of another", () => {
     expect(netBrokerResult([120_000, -75_203.11])).toBeCloseTo(44_796.89, 2);
+  });
+});
+
+describe("investmentTaxRegime (закон № 363-ФЗ)", () => {
+  it("keeps the separate 13/15% scale through 2026 and switches in 2027", () => {
+    expect(investmentTaxRegime(2026)).toBe("separate");
+    expect(investmentTaxRegime(COMBINED_SCALE_SINCE)).toBe("combined");
+    expect(investmentTaxRegime(2030)).toBe("combined");
+  });
+});
+
+describe("ndflInvestment", () => {
+  it("ignores salary for 2026 (income stays on its own 13/15% scale)", () => {
+    const result = ndflInvestment({
+      base: 3_400_000,
+      otherIncome: 8_000_000,
+      year: 2026,
+    });
+    expect(result.regime).toBe("separate");
+    expect(result.total).toBeCloseTo(462_000, 2);
+  });
+
+  it("stacks the investment base on top of salary from 2027", () => {
+    // зарплата 2,4 млн уже выбрала ступень 13%, поэтому 1 млн прибыли идёт по 15%
+    const result = ndflInvestment({
+      base: 1_000_000,
+      otherIncome: 2_400_000,
+      year: 2027,
+    });
+    expect(result.regime).toBe("combined");
+    expect(result.total).toBeCloseTo(150_000, 2);
+    expect(result.marginalRate).toBe(0.15);
+    expect(result.effectiveRate).toBeCloseTo(0.15, 6);
+  });
+
+  it("reaches 18% where the separate scale stopped at 15%", () => {
+    const combined = ndflInvestment({ base: 8_000_000, year: 2027 });
+    // 312 000 + 390 000 + 3 млн × 18%
+    expect(combined.total).toBeCloseTo(1_242_000, 2);
+    expect(ndflBroker(8_000_000).total).toBeCloseTo(1_152_000, 2);
+    expect(combined.marginalRate).toBe(0.18);
+  });
+
+  it("charges nothing on a loss", () => {
+    expect(ndflInvestment({ base: -75_203.11, year: 2027 }).total).toBe(0);
+  });
+});
+
+describe("iisClosureTax from 2027", () => {
+  it("taxes the early-closure result on the combined scale", () => {
+    const result = iisClosureTax({
+      finResult: 1_000_000,
+      contractYear: 2025,
+      heldYears: 2,
+      year: 2027,
+      otherIncome: 2_400_000,
+    });
+    expect(result.regime).toBe("combined");
+    expect(result.deductionAvailable).toBe(false);
+    expect(result.tax).toBeCloseTo(150_000, 2);
+  });
+
+  it("still exempts the first 30 млн ₽ after the minimum term", () => {
+    const result = iisClosureTax({
+      finResult: 35_000_000,
+      contractYear: 2025,
+      heldYears: 6,
+      year: 2027,
+    });
+    expect(result.taxFree).toBe(30_000_000);
+    expect(result.taxable).toBe(5_000_000);
+    expect(result.tax).toBeCloseTo(312_000 + 390_000, 2);
+  });
+});
+
+describe("iisContributionDeduction with a known income", () => {
+  it("computes the refund as the tax difference at a bracket boundary", () => {
+    const result = iisContributionDeduction({
+      deposits: 400_000,
+      ndflRate: 0.15,
+      annualIncome: 2_500_000,
+    });
+    // НДФЛ(2,5 млн) − НДФЛ(2,1 млн) = 327 000 − 273 000
+    expect(result.refund).toBeCloseTo(54_000, 2);
   });
 });

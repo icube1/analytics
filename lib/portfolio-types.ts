@@ -273,6 +273,8 @@ export interface TaxProfile {
   annualIncome?: number;
   /** Фактически уплаченный за год НДФЛ, если известен точно */
   paidNdfl?: number;
+  /** Налоговый год, для которого показывается оценка (с 2027 — общая шкала) */
+  taxYear?: number;
 }
 
 export interface PortfolioDocument extends PortfolioStorage {

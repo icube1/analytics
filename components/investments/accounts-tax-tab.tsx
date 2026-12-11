@@ -6,7 +6,7 @@ import {
   type AccountSummary,
   type PortfolioSummaryTotals,
 } from "@/lib/account-summary";
-import { ndflBroker, netBrokerResult } from "@/lib/tax";
+import { ndflInvestment, netBrokerResult } from "@/lib/tax";
 import { iisScenario } from "@/lib/personal-tax";
 import type { BrokerAccountSource, PortfolioDocument } from "@/lib/portfolio-types";
 
@@ -82,6 +82,13 @@ export function AccountsTaxTab() {
   const [portfolios, setPortfolios] = useState<PortfolioListItem[]>([]);
   const [summaryDoc, setSummaryDoc] = useState<PortfolioDocument | null>(null);
   const [annualIncome, setAnnualIncome] = useState<number>(0);
+  /**
+   * Налоговый год расчёта. С 01.01.2027 действует общая шкала 13–22%
+   * (363-ФЗ), поэтому по умолчанию считаем по новым правилам.
+   */
+  const [taxYear, setTaxYear] = useState<number>(() =>
+    Math.max(new Date().getFullYear(), 2027),
+  );
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
 
@@ -111,6 +118,10 @@ export function AccountsTaxTab() {
         setAnnualIncome(
           summaryPayload.summary?.taxProfile?.annualIncome ?? 0,
         );
+        const savedYear = summaryPayload.summary?.taxProfile?.taxYear;
+        if (typeof savedYear === "number" && savedYear >= 2026) {
+          setTaxYear(savedYear);
+        }
         setError(null);
       } catch (cause) {
         if (cancelled) return;
@@ -143,7 +154,11 @@ export function AccountsTaxTab() {
 
     const brokerRealized = netBrokerResult(broker.map((account) => account.realized));
     const iisRealized = iis.reduce((sum, account) => sum + account.realized, 0);
-    const ndfl = ndflBroker(brokerRealized);
+    const ndfl = ndflInvestment({
+      base: brokerRealized,
+      otherIncome: annualIncome,
+      year: taxYear,
+    });
 
     const deposits = iis.reduce((sum, account) => sum + account.invested, 0);
     const scenario = iisScenario({ annualIncome, deposits });
@@ -154,7 +169,7 @@ export function AccountsTaxTab() {
       .reduce((sum, value) => sum + Math.abs(value), 0);
 
     return { brokerRealized, iisRealized, ndfl, deposits, scenario, lossCarry };
-  }, [totals, annualIncome]);
+  }, [totals, annualIncome, taxYear]);
 
   if (loading) {
     return (
@@ -290,9 +305,35 @@ export function AccountsTaxTab() {
 
       {tax && (
         <div className="rounded-xl border border-zinc-200 p-4 dark:border-zinc-800">
-          <h3 className="text-sm font-semibold text-zinc-900 dark:text-zinc-100">
-            Налоги (оценка, не декларация)
-          </h3>
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <h3 className="text-sm font-semibold text-zinc-900 dark:text-zinc-100">
+              Налоги (оценка, не декларация)
+            </h3>
+            <label className="flex items-center gap-2 text-xs text-zinc-600 dark:text-zinc-300">
+              Налоговый год
+              <select
+                value={taxYear}
+                onChange={(event) => {
+                  const value = Number(event.target.value);
+                  setTaxYear(value);
+                  void fetch("/api/portfolio", {
+                    method: "PUT",
+                    headers: { "Content-Type": "application/json" },
+                    body: JSON.stringify({
+                      taxProfile: {
+                        ...(summaryDoc?.taxProfile ?? {}),
+                        taxYear: value,
+                      },
+                    }),
+                  });
+                }}
+                className="rounded-md border border-zinc-300 bg-white px-2 py-1 text-xs dark:border-zinc-700 dark:bg-zinc-900"
+              >
+                <option value={2026}>2026 — 13 / 15% отдельно</option>
+                <option value={2027}>2027 и далее — общая шкала 13–22%</option>
+              </select>
+            </label>
+          </div>
           <div className="mt-3 grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
             <Card
               label="Реализовано по брокерским"
@@ -303,7 +344,11 @@ export function AccountsTaxTab() {
             <Card
               label="НДФЛ с брокерских"
               value={`${money(tax.ndfl.total, 0)} ₽`}
-              hint="13% до 2,4 млн ₽, дальше 15%"
+              hint={
+                tax.ndfl.regime === "combined"
+                  ? `общая шкала с зарплатой, средняя ставка ${(tax.ndfl.effectiveRate * 100).toFixed(1)}%`
+                  : "13% до 2,4 млн ₽, дальше 15%"
+              }
             />
             <Card
               label="Убыток к переносу"
@@ -333,7 +378,10 @@ export function AccountsTaxTab() {
                     method: "PUT",
                     headers: { "Content-Type": "application/json" },
                     body: JSON.stringify({
-                      taxProfile: { annualIncome: value },
+                      taxProfile: {
+                        ...(summaryDoc?.taxProfile ?? {}),
+                        annualIncome: value,
+                      },
                     }),
                   });
                 }}
@@ -343,6 +391,8 @@ export function AccountsTaxTab() {
                 Ставка считается сама по шкале 13 / 15 / 18 / 20 / 22%.
                 Сейчас: <strong>{Math.round(tax.scenario.rate * 100)}%</strong>,
                 НДФЛ за год ≈ <strong>{money(tax.scenario.ndflTotal, 0)} ₽</strong>.
+                {tax.ndfl.regime === "combined" &&
+                  " С 2027 года этот доход задаёт ступень и для прибыли по ЦБ, поэтому его стоит указывать полностью."}
               </span>
             </label>
 
@@ -361,9 +411,25 @@ export function AccountsTaxTab() {
           </div>
 
           <p className="mt-3 text-xs text-zinc-500 dark:text-zinc-400">
-            Налоговый агент считает базу по каждому брокеру отдельно; если суммарный
-            доход по ценным бумагам превысил 2,4 млн ₽ за год, разницу доначислит ФНС.
-            Убыток ИИС не уменьшает прибыль брокерского счёта.
+            {tax.ndfl.regime === "combined" ? (
+              <>
+                С 2027 года (закон № 363-ФЗ) прибыль по ЦБ, купоны и облагаемый
+                доход на ИИС складываются с зарплатой, чтобы выбрать ступень
+                шкалы 13/15/18/20/22%; повышенная ставка берётся только с части,
+                зашедшей в следующую ступень, — поэтому средняя ставка ниже
+                предельной. Базы по-прежнему считаются по каждому брокеру
+                отдельно и сальдируются внутри брокера; биржевой убыток не
+                уменьшает зарплату, убыток ИИС не уменьшает прибыль брокерского
+                счёта. Итог по совокупности баз за год пересчитывает ФНС.
+              </>
+            ) : (
+              <>
+                Налоговый агент считает базу по каждому брокеру отдельно; если
+                суммарный доход по ценным бумагам превысил 2,4 млн ₽ за год,
+                разницу доначислит ФНС. Убыток ИИС не уменьшает прибыль
+                брокерского счёта.
+              </>
+            )}
           </p>
         </div>
       )}

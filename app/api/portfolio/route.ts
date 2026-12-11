@@ -111,7 +111,9 @@ export async function PUT(request: Request) {
       id,
       title: body.title ?? current.title,
       groupId: body.groupId ?? current.groupId,
-      taxProfile: body.taxProfile ?? current.taxProfile,
+      taxProfile: body.taxProfile
+        ? { ...current.taxProfile, ...body.taxProfile }
+        : current.taxProfile,
       brokerReport:
         body.brokerReport !== undefined ? body.brokerReport : current.brokerReport,
       brokerAccounts: mergeAccounts(
