@@ -38,6 +38,7 @@ import {
   POST as createPortfolioRoute,
 } from "@/app/api/portfolio/list/route";
 import { POST as importBrokerRoute } from "@/app/api/portfolio/broker/route";
+import { GET as getSummary } from "@/app/api/portfolio/summary/route";
 import { buildManualCsvTemplate } from "@/lib/broker-adapters";
 
 const ROOT = path.join(
@@ -274,5 +275,44 @@ describe("portfolio API: мультипортфельный режим", () => {
     // второй импорт не перезаписал первый и не тронул default
     expect(readJson(portfolioFile("brk-a"))).toEqual(beforeA);
     expect(readJson(portfolioFile("default"))).toEqual(defaultBefore);
+  });
+
+  it("зарплата сохраняется и не теряется при правке других полей профиля", async () => {
+    const saved = await putPortfolio(
+      jsonRequest("http://localhost/api/portfolio", "PUT", {
+        taxProfile: { annualIncome: 1_800_000 },
+      }),
+    );
+    expect(saved.status).toBe(200);
+    const savedDoc = await payload(saved);
+    expect(savedDoc.taxProfile).toMatchObject({ annualIncome: 1_800_000 });
+
+    // смена налогового года не должна обнулять зарплату
+    const yearOnly = await putPortfolio(
+      jsonRequest("http://localhost/api/portfolio", "PUT", {
+        taxProfile: { taxYear: 2027 },
+      }),
+    );
+    const profile = (await payload(yearOnly)).taxProfile as Json;
+    expect(profile.annualIncome).toBe(1_800_000);
+    expect(profile.taxYear).toBe(2027);
+    expect(readJson(portfolioFile("default")).taxProfile).toMatchObject({
+      annualIncome: 1_800_000,
+      taxYear: 2027,
+    });
+  });
+
+  it("сводка берёт заполненный налоговый профиль, а не первый по алфавиту", async () => {
+    // alpha сортируется раньше default и профиля не имеет — раньше сводка
+    // показывала нули, хотя зарплата была сохранена в default
+    const response = await getSummary(
+      new Request("http://localhost/api/portfolio/summary"),
+    );
+    expect(response.status).toBe(200);
+    const { summary } = await payload(response);
+    expect((summary as Json).taxProfile).toMatchObject({
+      annualIncome: 1_800_000,
+      taxYear: 2027,
+    });
   });
 });

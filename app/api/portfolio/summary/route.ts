@@ -21,11 +21,19 @@ export async function GET(request: Request) {
 
     // Сводный портфель: счета всех портфелей как есть, комбинированный отчёт считается на лету
     const brokerAccounts = portfolios.flatMap((doc) => doc.brokerAccounts ?? []);
+    // Профиль берём из первого портфеля, где он реально заполнен: при нескольких
+    // портфелях суммы налогов не должны зависеть от алфавитного порядка id.
+    const taxProfile =
+      portfolios.find(
+        (doc) =>
+          doc.taxProfile &&
+          ((doc.taxProfile.annualIncome ?? 0) > 0 || doc.taxProfile.taxYear),
+      )?.taxProfile ?? portfolios[0]?.taxProfile;
     const summary: PortfolioDocument = {
       id: "summary",
       title: groupId ? `Сводный: ${groupId}` : "Сводный по всем портфелям",
       groupId: groupId ?? "all",
-      taxProfile: portfolios[0]?.taxProfile,
+      taxProfile,
       version: 1,
       updatedAt: new Date().toISOString(),
       brokerReport: combineBrokerReports(brokerAccounts.map((account) => account.report)),

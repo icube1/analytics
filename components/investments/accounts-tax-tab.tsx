@@ -48,6 +48,16 @@ function isIis(summary: AccountSummary): boolean {
   return summary.kind !== "broker";
 }
 
+/** Локальная копия зарплаты: переживает перезагрузку, даже если PUT не успел. */
+const SALARY_STORAGE_KEY = "analytics:taxProfile:salary";
+
+function readLocalSalary(): number {
+  if (typeof window === "undefined") return 0;
+  const raw = window.localStorage.getItem(SALARY_STORAGE_KEY);
+  const value = raw ? Number(raw) : 0;
+  return Number.isFinite(value) && value > 0 ? value : 0;
+}
+
 function Card({
   label,
   value,
@@ -91,6 +101,9 @@ export function AccountsTaxTab() {
   );
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
+  /** Пользователь что-то менял — сохранение идёт только после правки */
+  const [dirty, setDirty] = useState(false);
+  const [saveState, setSaveState] = useState<"idle" | "saving" | "saved">("idle");
 
   const [reloadKey, setReloadKey] = useState(0);
 
@@ -115,9 +128,11 @@ export function AccountsTaxTab() {
         if (cancelled) return;
         setPortfolios(listPayload.portfolios ?? []);
         setSummaryDoc(summaryPayload.summary ?? null);
-        setAnnualIncome(
-          summaryPayload.summary?.taxProfile?.annualIncome ?? 0,
-        );
+        // Сервер — источник истины; если профиль пуст (старый документ),
+        // подхватываем последнюю локальную копию, чтобы поле не «обнулялось».
+        const serverIncome =
+          summaryPayload.summary?.taxProfile?.annualIncome ?? 0;
+        setAnnualIncome(serverIncome > 0 ? serverIncome : readLocalSalary());
         const savedYear = summaryPayload.summary?.taxProfile?.taxYear;
         if (typeof savedYear === "number" && savedYear >= 2026) {
           setTaxYear(savedYear);
@@ -136,6 +151,34 @@ export function AccountsTaxTab() {
       cancelled = true;
     };
   }, [reloadKey]);
+
+  // Сохранение «зарплаты» и налогового года: дебаунс 0,5 с, чтобы не дёргать
+  // API на каждый символ, и обновление локального снимка после успешного PUT.
+  useEffect(() => {
+    if (!dirty) return;
+    const timer = setTimeout(() => {
+      setSaveState("saving");
+      void (async () => {
+        try {
+          const res = await fetch("/api/portfolio", {
+            method: "PUT",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify({ taxProfile: { annualIncome, taxYear } }),
+          });
+          if (!res.ok) throw new Error(`HTTP ${res.status}`);
+          const saved = (await res.json()) as PortfolioDocument;
+          setSummaryDoc((prev) =>
+            prev ? { ...prev, taxProfile: saved.taxProfile } : prev,
+          );
+          window.localStorage.setItem(SALARY_STORAGE_KEY, String(annualIncome));
+          setSaveState("saved");
+        } catch {
+          setSaveState("idle");
+        }
+      })();
+    }, 500);
+    return () => clearTimeout(timer);
+  }, [annualIncome, taxYear, dirty]);
 
   const accounts: BrokerAccountSource[] = useMemo(
     () => summaryDoc?.brokerAccounts ?? [],
@@ -316,16 +359,7 @@ export function AccountsTaxTab() {
                 onChange={(event) => {
                   const value = Number(event.target.value);
                   setTaxYear(value);
-                  void fetch("/api/portfolio", {
-                    method: "PUT",
-                    headers: { "Content-Type": "application/json" },
-                    body: JSON.stringify({
-                      taxProfile: {
-                        ...(summaryDoc?.taxProfile ?? {}),
-                        taxYear: value,
-                      },
-                    }),
-                  });
+                  setDirty(true);
                 }}
                 className="rounded-md border border-zinc-300 bg-white px-2 py-1 text-xs dark:border-zinc-700 dark:bg-zinc-900"
               >
@@ -364,7 +398,7 @@ export function AccountsTaxTab() {
 
           <div className="mt-4 grid gap-3 sm:grid-cols-2">
             <label className="text-sm text-zinc-600 dark:text-zinc-300">
-              Годовой доход (зарплата и прочее), ₽
+              Зарплата за год, ₽
               <input
                 type="number"
                 min={0}
@@ -374,25 +408,24 @@ export function AccountsTaxTab() {
                 onChange={(event) => {
                   const value = Number(event.target.value) || 0;
                   setAnnualIncome(value);
-                  void fetch("/api/portfolio", {
-                    method: "PUT",
-                    headers: { "Content-Type": "application/json" },
-                    body: JSON.stringify({
-                      taxProfile: {
-                        ...(summaryDoc?.taxProfile ?? {}),
-                        annualIncome: value,
-                      },
-                    }),
-                  });
+                  setDirty(true);
+                  try {
+                    window.localStorage.setItem(SALARY_STORAGE_KEY, String(value));
+                  } catch {
+                    /* приватный режим — переживём без локальной копии */
+                  }
                 }}
                 className="mt-1 w-full rounded-md border border-zinc-300 px-3 py-2 text-sm dark:border-zinc-700 dark:bg-zinc-900"
               />
               <span className="mt-1 block text-xs text-zinc-500 dark:text-zinc-400">
-                Ставка считается сама по шкале 13 / 15 / 18 / 20 / 22%.
-                Сейчас: <strong>{Math.round(tax.scenario.rate * 100)}%</strong>,
-                НДФЛ за год ≈ <strong>{money(tax.scenario.ndflTotal, 0)} ₽</strong>.
+                Хватает одной зарплаты: ставка по шкале 13 / 15 / 18 / 20 / 22%,
+                НДФЛ и вычет по ИИС считаются сами. Сейчас:{" "}
+                <strong>{Math.round(tax.scenario.rate * 100)}%</strong>, НДФЛ за
+                год ≈ <strong>{money(tax.scenario.ndflTotal, 0)} ₽</strong>.
                 {tax.ndfl.regime === "combined" &&
-                  " С 2027 года этот доход задаёт ступень и для прибыли по ЦБ, поэтому его стоит указывать полностью."}
+                  " С 2027 года эта же сумма задаёт ступень для прибыли по ЦБ, поэтому указывать её выгодно полностью."}
+                {saveState === "saving" && " Сохраняю…"}
+                {saveState === "saved" && " Сохранено — переживёт перезагрузку."}
               </span>
             </label>
 
