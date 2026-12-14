@@ -6,10 +6,16 @@ import {
   type StatementRecord,
 } from "./browser-idb";
 import {
+  FULL_BACKUP_FORMAT_VERSION,
   BACKUP_FORMAT_VERSION,
   LAST_BACKUP_STORAGE_KEY,
+  isAnalyticsBackup,
+  isFullAnalyticsBackup,
   type AnalyticsBackup,
+  type AnalyticsFullBackup,
+  type AnyAnalyticsBackup,
 } from "./backup-types";
+import { apiFetch } from "./api-base";
 import { normalizeCustomAssets } from "./custom-assets";
 import {
   combinedReportFromAccounts,
@@ -20,6 +26,14 @@ import {
   DEFAULT_DOCUMENT,
   type PortfolioDocument,
 } from "./portfolio-types";
+
+export {
+  isAnalyticsBackup,
+  isFullAnalyticsBackup,
+  type AnalyticsBackup,
+  type AnalyticsFullBackup,
+  type AnyAnalyticsBackup,
+};
 
 function normalizePortfolioDocument(
   data: Partial<PortfolioDocument>,
@@ -63,18 +77,32 @@ export async function exportAnalyticsBackup(): Promise<AnalyticsBackup> {
   };
 }
 
-export function isAnalyticsBackup(value: unknown): value is AnalyticsBackup {
-  if (!value || typeof value !== "object") return false;
-  const backup = value as Partial<AnalyticsBackup>;
-  return (
-    backup.formatVersion === BACKUP_FORMAT_VERSION &&
-    typeof backup.exportedAt === "string" &&
-    backup.portfolio != null &&
-    Array.isArray(backup.statements)
-  );
+/**
+ * Полный бэкап: берём снимок сервера (все портфели + все выписки).
+ * Если сервер недоступен — падаем на локальный снимок из браузера.
+ */
+export async function exportFullBackup(): Promise<AnalyticsFullBackup> {
+  try {
+    const response = await apiFetch("/api/backup/full", { cache: "no-store" });
+    if (response.ok) {
+      const parsed: unknown = await response.json();
+      if (isFullAnalyticsBackup(parsed)) return parsed;
+    }
+  } catch {
+    // офлайн — ниже соберём локальную копию
+  }
+
+  const local = await exportAnalyticsBackup();
+  return {
+    formatVersion: FULL_BACKUP_FORMAT_VERSION,
+    exportedAt: local.exportedAt,
+    activePortfolioId: local.portfolio.id ?? "default",
+    portfolios: [local.portfolio],
+    statements: local.statements,
+  };
 }
 
-export async function parseBackupFile(file: File): Promise<AnalyticsBackup> {
+export async function parseBackupFile(file: File): Promise<AnyAnalyticsBackup> {
   let parsed: unknown;
   try {
     parsed = JSON.parse(await file.text());
@@ -91,9 +119,48 @@ export async function parseBackupFile(file: File): Promise<AnalyticsBackup> {
   return parsed;
 }
 
-export async function importAnalyticsBackup(
-  backup: AnalyticsBackup,
+async function importFullAnalyticsBackup(
+  backup: AnalyticsFullBackup,
 ): Promise<void> {
+  const activeId = backup.activePortfolioId ?? "default";
+  const active =
+    backup.portfolios.find((doc) => doc.id === activeId) ??
+    backup.portfolios.find((doc) => doc.id === "default") ??
+    backup.portfolios[0];
+  const portfolio = normalizePortfolioDocument(active ?? DEFAULT_DOCUMENT);
+  const statements: StatementRecord[] = backup.statements.map((record) => ({
+    fileName: record.fileName,
+    content: record.content,
+  }));
+
+  // Локально применяем сразу, чтобы восстановление работало и без сети.
+  await writePortfolioToDb(portfolio);
+  await saveAllStatementsToDb(statements);
+  clearLegacyPortfolioStorage();
+
+  // Сервер — авторитетно, полным снимком (портфели + выписки).
+  try {
+    const response = await apiFetch("/api/backup/import", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify(backup),
+    });
+    if (!response.ok) {
+      throw new Error(`HTTP ${response.status}`);
+    }
+  } catch {
+    // Без сети сервер догонит при следующем сохранении (merge безопасен).
+  }
+}
+
+export async function importAnalyticsBackup(
+  backup: AnyAnalyticsBackup,
+): Promise<void> {
+  if (isFullAnalyticsBackup(backup)) {
+    await importFullAnalyticsBackup(backup);
+    return;
+  }
+
   const portfolio = normalizePortfolioDocument(backup.portfolio);
   const statements: StatementRecord[] = backup.statements.map((record) => ({
     fileName: record.fileName,
@@ -110,7 +177,7 @@ function clearLegacyPortfolioStorage(): void {
   localStorage.removeItem("analytics-portfolio-v1");
 }
 
-export function downloadAnalyticsBackup(backup: AnalyticsBackup): void {
+export function downloadAnalyticsBackup(backup: AnyAnalyticsBackup): void {
   const blob = new Blob([JSON.stringify(backup, null, 2)], {
     type: "application/json;charset=utf-8",
   });

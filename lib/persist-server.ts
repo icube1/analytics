@@ -190,8 +190,16 @@ function readBrokerHtml(id = "default"): string | null {
   return fs.readFileSync(filePath, "utf-8");
 }
 
+/** Есть ли на диске документ портфеля (файл в portfolios/ или legacy portfolio.json). */
+function portfolioDocumentExists(id = "default"): boolean {
+  const safeId = sanitizePortfolioId(id);
+  if (fs.existsSync(getPortfolioPath(safeId))) return true;
+  return safeId === "default" && fs.existsSync(getDocPath());
+}
+
 export {
   getDocPath,
+  portfolioDocumentExists,
   getBrokerHtmlPath,
   getPortfolioPath,
   readPortfolioDocument,

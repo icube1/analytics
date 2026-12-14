@@ -9,6 +9,7 @@ import {
 import { ndflInvestment, netBrokerResult } from "@/lib/tax";
 import { iisScenario } from "@/lib/personal-tax";
 import type { BrokerAccountSource, PortfolioDocument } from "@/lib/portfolio-types";
+import { savePortfolioDocument } from "@/lib/portfolio-storage";
 
 const KIND_LABEL: Record<string, string> = {
   broker: "Брокерский",
@@ -171,6 +172,15 @@ export function AccountsTaxTab() {
             prev ? { ...prev, taxProfile: saved.taxProfile } : prev,
           );
           window.localStorage.setItem(SALARY_STORAGE_KEY, String(annualIncome));
+          // Зеркалим налоговый профиль в браузерный документ, чтобы он попадал
+          // и в локальные бэкапы, и в серверную копию после пуша.
+          try {
+            await savePortfolioDocument({
+              taxProfile: saved.taxProfile ?? { annualIncome, taxYear },
+            });
+          } catch {
+            // не критично: на сервер профиль уже сохранён
+          }
           setSaveState("saved");
         } catch {
           setSaveState("idle");

@@ -1,6 +1,6 @@
 import { NextResponse } from "next/server";
-import { saveServerBackup } from "@/lib/backup-server";
-import { isAnalyticsBackup } from "@/lib/backup";
+import { applyFullBackup, saveServerBackup } from "@/lib/backup-server";
+import { isAnalyticsBackup, isFullAnalyticsBackup } from "@/lib/backup";
 import {
   rejectOversizedPrivateRequest,
   requireServerAuth,
@@ -21,6 +21,16 @@ export async function POST(request: Request) {
         { error: "Неверный формат бэкапа" },
         { status: 400 },
       );
+    }
+
+    if (isFullAnalyticsBackup(body)) {
+      const applied = applyFullBackup(body);
+      return NextResponse.json({
+        ok: true,
+        formatVersion: body.formatVersion,
+        exportedAt: body.exportedAt,
+        ...applied,
+      });
     }
 
     const filePath = saveServerBackup(body);
