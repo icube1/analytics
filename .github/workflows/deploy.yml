@@ -65,8 +65,6 @@ jobs:
             curl -sSf https://sh.rustup.rs | sh -s -- -y --profile minimal --default-toolchain 1.88.0 >/dev/null
             export PATH="$HOME/.cargo/bin:$PATH"
             cargo build --release -p finance-api --bins
-            mkdir -p /src/target/release
-            cp target/release/finance-api target/release/finance-api-migrate /src/target/release/
           '
           file target/release/finance-api
           bash scripts/package-platform-release.sh platform-release.tar.gz --skip-build
