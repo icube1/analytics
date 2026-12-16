@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useMemo, useState } from "react";
-import { apiFetch } from "@/lib/api-base";
+import { clientApiFetch } from "@/lib/platform-api";
 import {
   attachPortfolioDelta,
   buildBenchmarkPeriods,
@@ -218,7 +218,7 @@ export function BenchmarkComparisonPanel({
       to: comparisonDates.toDate,
     });
 
-    apiFetch(`/api/market-benchmark?${params.toString()}`)
+    clientApiFetch(`/api/market-benchmark?${params.toString()}`)
       .then(async (response) => {
         if (!response.ok) {
           const body = (await response.json().catch(() => null)) as {

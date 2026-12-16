@@ -16,13 +16,25 @@ import {
 } from "./merge-broker-reports";
 import { normalizeCompoundParams } from "./normalize-compound-params";
 import { parsePortfolioHtml } from "./parse-portfolio-html";
-import { apiFetch } from "./api-base";
+import {
+  clientApiFetch,
+  describeApiError,
+  isPlatformMode,
+  redirectToLogin,
+} from "./platform-api";
 import { readPortfolioFromDb, writePortfolioToDb } from "./browser-idb";
 import { schedulePortfolioPersistence } from "./session-sync/backup-adapter";
+import {
+  pullPortfolio,
+  pushPortfolio,
+  readLocalRevision,
+} from "./session-sync/portfolio-sync";
+import { SessionApiError } from "./session-sync/contracts";
 import {
   DEFAULT_DOCUMENT,
   type PortfolioDocument,
   type SavedForecastPlan,
+  type TaxProfile,
 } from "./portfolio-types";
 
 const LEGACY_STORAGE_KEY = "analytics-portfolio-v1";
@@ -92,7 +104,18 @@ async function migrateLegacyLocalStorage(): Promise<PortfolioDocument | null> {
 
 async function migrateFromServerIfEmpty(): Promise<PortfolioDocument | null> {
   try {
-    const res = await apiFetch("/api/portfolio");
+    if (isPlatformMode()) {
+      // Platform backend serves the portfolio as an envelope; unwrap the doc.
+      const envelope = await pullPortfolio();
+      const doc = normalizeDocument(
+        envelope.document as Partial<PortfolioDocument>,
+      );
+      if (isEmptyDocument(doc)) return null;
+      await writeStoredDocument(doc);
+      return doc;
+    }
+
+    const res = await clientApiFetch("/api/portfolio");
     if (!res.ok) return null;
 
     const data = (await res.json()) as PortfolioDocument;
@@ -247,7 +270,7 @@ export async function removeBrokerAccount(
   // Удаление на сервере — отдельным вызовом: сохранение документа объединяет
   // счета, поэтому без него удалённый счёт вернулся бы обратно.
   try {
-    await apiFetch(
+    await clientApiFetch(
       `/api/portfolio/account?portfolio=${encodeURIComponent(current.id ?? "default")}&account=${encodeURIComponent(accountId)}`,
       { method: "DELETE" },
     );
@@ -258,6 +281,81 @@ export async function removeBrokerAccount(
     brokerAccounts,
     brokerReport: combinedReportFromAccounts(brokerAccounts),
   });
+}
+
+/**
+ * Saves the tax profile to the server. Legacy mode PATCHes the partial
+ * document; platform mode pushes the whole document through the revision
+ * envelope and retries once on a revision conflict.
+ */
+export async function saveTaxProfileToServer(
+  taxProfile: Partial<TaxProfile>,
+): Promise<PortfolioDocument> {
+  if (isPlatformMode()) {
+    return pushTaxProfileViaEnvelope(taxProfile);
+  }
+
+  const response = await clientApiFetch("/api/portfolio", {
+    method: "PUT",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ taxProfile }),
+  });
+  if (!response.ok) {
+    throw new Error(
+      describeApiError(response.status, "Не удалось сохранить профиль"),
+    );
+  }
+  return (await response.json()) as PortfolioDocument;
+}
+
+async function pushTaxProfileViaEnvelope(
+  taxProfile: Partial<TaxProfile>,
+): Promise<PortfolioDocument> {
+  const current = await fetchPortfolioDocument();
+  const document = normalizeDocument({
+    ...current,
+    taxProfile: { ...(current.taxProfile ?? {}), ...taxProfile },
+  });
+
+  const push = (doc: PortfolioDocument, baseRevision: number) =>
+    pushPortfolio(doc, { baseRevision });
+
+  try {
+    const outcome = await push(document, readLocalRevision());
+    if (outcome.conflict) {
+      // Reload the remote document and retry once, preserving the tax profile.
+      const remote = await pullPortfolio();
+      const remoteDoc = normalizeDocument(
+        remote.document as Partial<PortfolioDocument>,
+      );
+      const merged = normalizeDocument({
+        ...remoteDoc,
+        taxProfile: { ...(remoteDoc.taxProfile ?? {}), ...taxProfile },
+      });
+      const retry = await push(merged, remote.revision);
+      if (retry.conflict) {
+        throw new SessionApiError(
+          409,
+          "revision_conflict",
+          "Данные изменились на другом устройстве. Обновите страницу и повторите.",
+          {
+            expectedRevision: retry.localRevision,
+            actualRevision: retry.remoteRevision,
+          },
+        );
+      }
+      await writeStoredDocument(merged);
+      return merged;
+    }
+
+    await writeStoredDocument(document);
+    return document;
+  } catch (error) {
+    if (error instanceof SessionApiError && error.status === 401) {
+      redirectToLogin();
+    }
+    throw error;
+  }
 }
 
 export function readLegacyLocalStorage(): Partial<PortfolioDocument> | null {

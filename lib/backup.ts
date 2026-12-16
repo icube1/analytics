@@ -15,7 +15,7 @@ import {
   type AnalyticsFullBackup,
   type AnyAnalyticsBackup,
 } from "./backup-types";
-import { apiFetch } from "./api-base";
+import { clientApiFetch } from "./platform-api";
 import { normalizeCustomAssets } from "./custom-assets";
 import {
   combinedReportFromAccounts,
@@ -83,7 +83,7 @@ export async function exportAnalyticsBackup(): Promise<AnalyticsBackup> {
  */
 export async function exportFullBackup(): Promise<AnalyticsFullBackup> {
   try {
-    const response = await apiFetch("/api/backup/full", { cache: "no-store" });
+    const response = await clientApiFetch("/api/backup/full", { cache: "no-store" });
     if (response.ok) {
       const parsed: unknown = await response.json();
       if (isFullAnalyticsBackup(parsed)) return parsed;
@@ -140,7 +140,7 @@ async function importFullAnalyticsBackup(
 
   // Сервер — авторитетно, полным снимком (портфели + выписки).
   try {
-    const response = await apiFetch("/api/backup/import", {
+    const response = await clientApiFetch("/api/backup/import", {
       method: "POST",
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify(backup),

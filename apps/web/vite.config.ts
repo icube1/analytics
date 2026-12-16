@@ -11,6 +11,10 @@ export default defineConfig(({ mode }) => {
   const env = loadEnv(mode, path.dirname(fileURLToPath(import.meta.url)), "");
   const apiProxyTarget = env.VITE_API_PROXY_TARGET ?? "http://127.0.0.1:3000";
   const analyzeBundle = process.env.ANALYZE_BUNDLE === "1";
+  // Platform builds target finance-api (/api/v1/*): session sync is on by
+  // default in production and can be disabled via VITE_WEB_SESSION_SYNC=0.
+  const webSessionSync =
+    env.VITE_WEB_SESSION_SYNC ?? (mode === "production" ? "1" : "");
 
   return {
     root: path.dirname(fileURLToPath(import.meta.url)),
@@ -18,7 +22,7 @@ export default defineConfig(({ mode }) => {
     envDir: path.dirname(fileURLToPath(import.meta.url)),
     define: {
       __VITE_API_BASE__: JSON.stringify(env.VITE_API_BASE ?? ""),
-      __VITE_WEB_SESSION_SYNC__: JSON.stringify(env.VITE_WEB_SESSION_SYNC ?? ""),
+      __VITE_WEB_SESSION_SYNC__: JSON.stringify(webSessionSync),
     },
     resolve: {
       alias: {

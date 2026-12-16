@@ -9,7 +9,11 @@ import {
 import { ndflInvestment, netBrokerResult } from "@/lib/tax";
 import { iisScenario } from "@/lib/personal-tax";
 import type { BrokerAccountSource, PortfolioDocument } from "@/lib/portfolio-types";
-import { savePortfolioDocument } from "@/lib/portfolio-storage";
+import {
+  savePortfolioDocument,
+  saveTaxProfileToServer,
+} from "@/lib/portfolio-storage";
+import { clientApiFetch } from "@/lib/platform-api";
 
 const KIND_LABEL: Record<string, string> = {
   broker: "Брокерский",
@@ -105,6 +109,7 @@ export function AccountsTaxTab() {
   /** Пользователь что-то менял — сохранение идёт только после правки */
   const [dirty, setDirty] = useState(false);
   const [saveState, setSaveState] = useState<"idle" | "saving" | "saved">("idle");
+  const [saveError, setSaveError] = useState<string | null>(null);
 
   const [reloadKey, setReloadKey] = useState(0);
 
@@ -113,8 +118,8 @@ export function AccountsTaxTab() {
     (async () => {
       try {
         const [listRes, summaryRes] = await Promise.all([
-          fetch("/api/portfolio/list", { cache: "no-store" }),
-          fetch("/api/portfolio/summary", { cache: "no-store" }),
+          clientApiFetch("/api/portfolio/list", { cache: "no-store" }),
+          clientApiFetch("/api/portfolio/summary", { cache: "no-store" }),
         ]);
         if (cancelled) return;
         if (!listRes.ok || !summaryRes.ok) {
@@ -159,15 +164,10 @@ export function AccountsTaxTab() {
     if (!dirty) return;
     const timer = setTimeout(() => {
       setSaveState("saving");
+      setSaveError(null);
       void (async () => {
         try {
-          const res = await fetch("/api/portfolio", {
-            method: "PUT",
-            headers: { "Content-Type": "application/json" },
-            body: JSON.stringify({ taxProfile: { annualIncome, taxYear } }),
-          });
-          if (!res.ok) throw new Error(`HTTP ${res.status}`);
-          const saved = (await res.json()) as PortfolioDocument;
+          const saved = await saveTaxProfileToServer({ annualIncome, taxYear });
           setSummaryDoc((prev) =>
             prev ? { ...prev, taxProfile: saved.taxProfile } : prev,
           );
@@ -182,7 +182,12 @@ export function AccountsTaxTab() {
             // не критично: на сервер профиль уже сохранён
           }
           setSaveState("saved");
-        } catch {
+        } catch (cause) {
+          setSaveError(
+            cause instanceof Error
+              ? cause.message
+              : "Не удалось сохранить налоговый профиль",
+          );
           setSaveState("idle");
         }
       })();
@@ -437,6 +442,11 @@ export function AccountsTaxTab() {
                 {saveState === "saving" && " Сохраняю…"}
                 {saveState === "saved" && " Сохранено — переживёт перезагрузку."}
               </span>
+              {saveError ? (
+                <span className="mt-1 block text-xs text-rose-600 dark:text-rose-400">
+                  {saveError}
+                </span>
+              ) : null}
             </label>
 
             <div className="rounded-xl border border-emerald-200 bg-emerald-50 p-3 text-sm text-emerald-900 dark:border-emerald-900 dark:bg-emerald-950/40 dark:text-emerald-200">

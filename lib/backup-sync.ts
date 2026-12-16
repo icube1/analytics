@@ -1,4 +1,4 @@
-import { apiFetch } from "./api-base";
+import { clientApiFetch } from "./platform-api";
 import {
   exportAnalyticsBackup,
   markBackupCompleted,
@@ -20,7 +20,7 @@ export async function syncBackupToServer(): Promise<boolean> {
   if (!isNextBackupDefaultPath()) return false;
   try {
     const backup = await exportAnalyticsBackup();
-    const response = await apiFetch("/api/backup", {
+    const response = await clientApiFetch("/api/backup", {
       method: "POST",
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify(backup),

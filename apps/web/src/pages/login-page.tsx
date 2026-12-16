@@ -1,6 +1,6 @@
 import { FormEvent, useState } from "react";
 import { Link, useNavigate } from "react-router-dom";
-import { loginWithPassword } from "@/lib/session-sync";
+import { loginWithPassword, SessionApiError } from "@/lib/session-sync";
 
 export function LoginPage() {
   const navigate = useNavigate();
@@ -19,9 +19,11 @@ export function LoginPage() {
       navigate("/", { replace: true });
     } catch (err) {
       setError(
-        err instanceof Error
-          ? err.message
-          : "Не удалось войти. Локальный режим доступен без облака.",
+        err instanceof SessionApiError && err.status === 401
+          ? "Неверный email или пароль."
+          : err instanceof Error
+            ? err.message
+            : "Не удалось войти. Локальный режим доступен без облака.",
       );
     } finally {
       setWorking(false);
