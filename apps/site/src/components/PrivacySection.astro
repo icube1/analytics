@@ -3,20 +3,21 @@ const appUrl = "https://app.gala-soft.ru";
 ---
 
 <section id="privacy" class="section" aria-labelledby="privacy-heading">
-  <div class="container grid-2">
+  <div class="container grid-2 privacy__grid">
     <div>
       <p class="eyebrow">Приватность</p>
-      <h2 id="privacy-heading">Данные остаются у вас</h2>
+      <h2 id="privacy-heading">Ваши данные остаются вашими</h2>
       <p class="lead">
-        Этот маркетинговый сайт статичен: без cookies, без сторонних трекеров и
-        без рекламных пикселей. Мы не собираем аналитику посещений здесь.
+        Этот сайт статичен: без cookies, сторонних трекеров и рекламных
+        пикселей. Выписки и брокерские отчёты обрабатываются на вашем
+        устройстве, а не продаются третьим лицам.
       </p>
     </div>
     <div class="card">
       <ul class="privacy-list">
-        <li>Расчёты в приложении выполняются локально или через ваш API — без продажи данных третьим лицам.</li>
+        <li>Данные в приложении хранятся локально в браузере; облачная синхронизация — по желанию, для переноса между устройствами.</li>
         <li>Токены банков и брокеров не включаются в обычные резервные копии.</li>
-        <li>Демо на этой странице не отправляет введённые числа на сервер — всё в браузере.</li>
+        <li>Демо на этой странице не отправляет введённые числа на сервер — всё считается в браузере.</li>
         <li>
           Подробнее — на странице <a href="/privacy/">политики приватности</a> и в
           <a href={appUrl}>приложении</a>.
@@ -27,9 +28,13 @@ const appUrl = "https://app.gala-soft.ru";
 </section>
 
 <style>
+  .privacy__grid {
+    align-items: start;
+  }
+
   h2 {
     margin: 0 0 var(--space-md);
-    font-size: clamp(1.5rem, 3vw, 2rem);
+    font-size: clamp(1.5rem, 3vw, 2.1rem);
   }
 
   .privacy-list {

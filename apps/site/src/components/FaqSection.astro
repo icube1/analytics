@@ -1,0 +1,114 @@
+---
+const faqs = [
+  {
+    q: "Какие данные нужно загрузить?",
+    a: "Выписку банка в формате CSV и брокерский отчёт в формате HTML. Приложение объединяет файлы, убирает дубли и строит сводку по расходам, портфелю и налогам.",
+  },
+  {
+    q: "Куда отправляются мои данные?",
+    a: "По умолчанию всё хранится локально в вашем браузере. Облачная синхронизация включается по желанию — она нужна только для переноса данных между устройствами.",
+  },
+  {
+    q: "Это индивидуальная инвестиционная рекомендация?",
+    a: "Нет. Gala — инструмент личной аналитики и планирования. Он не рекомендует конкретные ценные бумаги и не обещает доходности: расчёты показывают диапазоны и факторы, а не «верный ответ».",
+  },
+  {
+    q: "Какие налоги учитывает Gala?",
+    a: "Оценку НДФЛ по пятиступенчатой шкале, вычеты по ИИС типов 1/2/3 и перенос убытков по ценным бумагам. Это ориентир, а не налоговый совет.",
+  },
+  {
+    q: "Что такое XIRR и НКД?",
+    a: "XIRR — доходность с учётом дат всех взносов и итогового баланса: сколько в среднем заработали вложенные деньги за год. НКД — накопленный купонный доход по облигациям, который учитывается в цене.",
+  },
+  {
+    q: "Нужна ли регистрация?",
+    a: "Нет. Локальный режим работает без входа. Учётная запись нужна только для облачной синхронизации между устройствами.",
+  },
+];
+
+const faqJsonLd = {
+  "@context": "https://schema.org",
+  "@type": "FAQPage",
+  mainEntity: faqs.map((f) => ({
+    "@type": "Question",
+    name: f.q,
+    acceptedAnswer: { "@type": "Answer", text: f.a },
+  })),
+};
+---
+
+<section id="faq" class="section" aria-labelledby="faq-heading">
+  <div class="container faq__container">
+    <p class="eyebrow">Частые вопросы</p>
+    <h2 id="faq-heading">FAQ</h2>
+
+    <div class="faq__list">
+      {
+        faqs.map((faq) => (
+          <details class="faq__item">
+            <summary>{faq.q}</summary>
+            <p>{faq.a}</p>
+          </details>
+        ))
+      }
+    </div>
+  </div>
+
+  <script type="application/ld+json" set:html={JSON.stringify(faqJsonLd)} />
+</section>
+
+<style>
+  .faq__container {
+    max-width: 46rem;
+  }
+
+  h2 {
+    margin: 0 0 var(--space-xl);
+    font-size: clamp(1.6rem, 3.2vw, 2.25rem);
+  }
+
+  .faq__list {
+    display: grid;
+    gap: var(--space-sm);
+  }
+
+  .faq__item {
+    border: 1px solid var(--border);
+    border-radius: var(--radius);
+    background: var(--card);
+  }
+
+  .faq__item summary {
+    padding: var(--space-md) var(--space-lg);
+    cursor: pointer;
+    font-weight: 600;
+    list-style: none;
+    position: relative;
+  }
+
+  .faq__item summary::-webkit-details-marker {
+    display: none;
+  }
+
+  .faq__item summary::after {
+    content: "+";
+    position: absolute;
+    right: var(--space-lg);
+    top: 50%;
+    transform: translateY(-50%);
+    font-size: 1.25rem;
+    color: var(--muted);
+    line-height: 1;
+  }
+
+  .faq__item[open] summary::after {
+    content: "−";
+  }
+
+  .faq__item p {
+    margin: 0;
+    padding: 0 var(--space-lg) var(--space-md);
+    color: var(--muted);
+    font-size: 0.95rem;
+  }
+</style>

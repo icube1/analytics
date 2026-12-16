@@ -58,6 +58,7 @@ next-env.d.ts
 # черновики агента: планы и заметки не часть продукта
 /.hermes/
 apps/web/node_modules
+apps/site/node_modules
 /ci-reports/
 deploy.tar.gz
 platform-release*.tar.gz

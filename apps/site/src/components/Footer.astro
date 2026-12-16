@@ -8,8 +8,9 @@ const appUrl = "https://app.gala-soft.ru";
     <div>
       <p class="site-footer__title">Gala</p>
       <p class="site-footer__text">
-        Образовательный лендинг о финансовой устойчивости. Не является
-        индивидуальной финансовой, налоговой или инвестиционной рекомендацией.
+        Личная финансовая аналитика для финансовой устойчивости: банковские
+        выписки, инвестиционный портфель и планирование. Не является
+        индивидуальной инвестиционной, налоговой или финансовой рекомендацией.
       </p>
     </div>
     <nav aria-label="Ссылки в подвале">
@@ -26,7 +27,7 @@ const appUrl = "https://app.gala-soft.ru";
 <style>
   .site-footer {
     border-top: 1px solid var(--border);
-    background: color-mix(in srgb, var(--card) 60%, var(--background));
+    background: color-mix(in srgb, var(--card) 55%, var(--background));
   }
 
   .site-footer__inner {
@@ -34,9 +35,20 @@ const appUrl = "https://app.gala-soft.ru";
     gap: var(--space-lg);
   }
 
+  @media (min-width: 48rem) {
+    .site-footer__inner {
+      grid-template-columns: 1fr auto;
+      align-items: start;
+    }
+
+    .site-footer__copy {
+      grid-column: 1 / -1;
+    }
+  }
+
   .site-footer__title {
     margin: 0 0 var(--space-xs);
-    font-weight: 700;
+    font-weight: 800;
   }
 
   .site-footer__text,

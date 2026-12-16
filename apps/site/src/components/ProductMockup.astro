@@ -1,0 +1,331 @@
+---
+export interface Props {
+  variant: "statement" | "investments" | "resilience" | "journey";
+  title?: string;
+}
+
+const { variant, title } = Astro.props;
+
+const titles: Record<string, string> = {
+  statement: "Выписка",
+  investments: "Инвестиции",
+  resilience: "Устойчивость",
+  journey: "Путь",
+};
+
+const ariaLabel: Record<string, string> = {
+  statement:
+    "Интерфейс раздела «Выписка»: итоговые суммы и столбчатая диаграмма расходов по категориям",
+  investments:
+    "Интерфейс раздела «Инвестиции»: итог портфеля, доходность XIRR и структура счетов с НКД и налогами",
+  resilience:
+    "Интерфейс раздела «Устойчивость»: покрытие слоёв резерва в виде горизонтальных полос",
+  journey:
+    "Интерфейс раздела «Путь»: восходящий график роста капитала по годам с линией безопасного снятия",
+};
+
+const label = title ?? titles[variant];
+---
+
+<figure class="mock" role="img" aria-label={ariaLabel[variant]}>
+  <div class="mock__bar" aria-hidden="true">
+    <span class="mock__dots"><i></i><i></i><i></i></span>
+    <span class="mock__title">{label}</span>
+    <span class="mock__pill"></span>
+  </div>
+  <div class="mock__body">
+    {
+      variant === "statement" && (
+        <>
+          <div class="mock__stats">
+            <div class="mock__stat">
+              <span class="mock__stat-label">Расходы за месяц</span>
+              <strong class="num">84 200 ₽</strong>
+            </div>
+            <div class="mock__stat">
+              <span class="mock__stat-label">Операций</span>
+              <strong class="num">312</strong>
+            </div>
+          </div>
+          <div class="mock__chart">
+            <div class="mock__col" style="--h: 38%"></div>
+            <div class="mock__col" style="--h: 52%"></div>
+            <div class="mock__col" style="--h: 44%"></div>
+            <div class="mock__col" style="--h: 68%"></div>
+            <div class="mock__col" style="--h: 58%"></div>
+            <div class="mock__col" style="--h: 76%"></div>
+            <div class="mock__col mock__col--peak" style="--h: 92%"></div>
+          </div>
+          <div class="mock__legend">
+            <span><i style="--c: var(--accent)"></i>Продукты 24 %</span>
+            <span><i style="--c: #0ea5e9"></i>Жильё 31 %</span>
+            <span><i style="--c: #10b981"></i>Транспорт 12 %</span>
+          </div>
+        </>
+      )
+    }
+    {
+      variant === "investments" && (
+        <>
+          <div class="mock__stats">
+            <div class="mock__stat">
+              <span class="mock__stat-label">Портфель</span>
+              <strong class="num">1 240 000 ₽</strong>
+            </div>
+            <div class="mock__stat">
+              <span class="mock__stat-label">XIRR</span>
+              <strong class="num" style="color: var(--success)">12,4 %</strong>
+            </div>
+          </div>
+          <div class="mock__rows">
+            <div class="mock__row"><span>Брокерский счёт</span><strong class="num">760 000 ₽</strong></div>
+            <div class="mock__row"><span>ИИС-3</span><strong class="num">400 000 ₽</strong></div>
+            <div class="mock__row"><span>НКД к получению</span><strong class="num">3 120 ₽</strong></div>
+            <div class="mock__row"><span>Налог к уплате (оценка)</span><strong class="num" style="color: var(--warning)">18 400 ₽</strong></div>
+          </div>
+        </>
+      )
+    }
+    {
+      variant === "resilience" && (
+        <div class="mock__layers">
+          <div class="mock__layer">
+            <span>Операционный</span>
+            <div class="mock__track"><div class="mock__fill mock__fill--full" style="width: 100%"></div></div>
+          </div>
+          <div class="mock__layer">
+            <span>Стартовая</span>
+            <div class="mock__track"><div class="mock__fill mock__fill--full" style="width: 82%"></div></div>
+          </div>
+          <div class="mock__layer">
+            <span>Основная</span>
+            <div class="mock__track"><div class="mock__fill" style="width: 46%"></div></div>
+          </div>
+          <div class="mock__layer">
+            <span>Расширенный</span>
+            <div class="mock__track"><div class="mock__fill mock__fill--gap" style="width: 14%"></div></div>
+          </div>
+        </div>
+      )
+    }
+    {
+      variant === "journey" && (
+        <>
+          <svg viewBox="0 0 320 140" class="mock__svg" aria-hidden="true" focusable="false">
+            <path
+              class="mock__area"
+              d="M0 122 C 40 118, 60 96, 96 92 S 160 78, 192 66 S 256 40, 288 30 S 312 22, 320 20 L 320 140 L 0 140 Z"
+            />
+            <path
+              class="mock__line"
+              d="M0 122 C 40 118, 60 96, 96 92 S 160 78, 192 66 S 256 40, 288 30 S 312 22, 320 20"
+            />
+            <line class="mock__rule" x1="0" y1="62" x2="320" y2="62" />
+          </svg>
+          <div class="mock__legend">
+            <span><i style="--c: var(--accent)"></i>Капитал</span>
+            <span><i class="mock__i-rule"></i>Безопасное снятие</span>
+          </div>
+        </>
+      )
+    }
+  </div>
+</figure>
+
+<style>
+  .mock {
+    margin: 0;
+    border: 1px solid var(--border);
+    border-radius: var(--radius);
+    background: var(--card);
+    box-shadow: var(--shadow-lg);
+    overflow: hidden;
+    font-size: 0.875rem;
+  }
+
+  .mock__bar {
+    display: flex;
+    align-items: center;
+    gap: 0.6rem;
+    padding: 0.6rem 0.875rem;
+    border-bottom: 1px solid var(--border);
+    background: color-mix(in srgb, var(--background) 55%, var(--card));
+  }
+
+  .mock__dots {
+    display: inline-flex;
+    gap: 0.3rem;
+  }
+
+  .mock__dots i {
+    width: 0.55rem;
+    height: 0.55rem;
+    border-radius: 999px;
+    background: var(--border);
+  }
+
+  .mock__title {
+    font-size: 0.75rem;
+    font-weight: 600;
+    color: var(--muted);
+  }
+
+  .mock__pill {
+    margin-left: auto;
+    width: 3.25rem;
+    height: 0.4rem;
+    border-radius: 999px;
+    background: var(--border);
+  }
+
+  .mock__body {
+    padding: 1rem;
+    display: grid;
+    gap: 1rem;
+  }
+
+  .mock__stats {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 0.75rem;
+  }
+
+  .mock__stat {
+    display: grid;
+    gap: 0.1rem;
+  }
+
+  .mock__stat-label {
+    font-size: 0.72rem;
+    color: var(--muted);
+  }
+
+  .mock__stat strong {
+    font-size: 1.05rem;
+    letter-spacing: -0.01em;
+  }
+
+  .mock__chart {
+    display: flex;
+    align-items: flex-end;
+    gap: 0.5rem;
+    height: 7rem;
+    padding-top: 0.25rem;
+  }
+
+  .mock__col {
+    flex: 1;
+    height: var(--h);
+    border-radius: 4px 4px 0 0;
+    background: var(--accent-soft);
+  }
+
+  .mock__col--peak {
+    background: var(--accent);
+  }
+
+  .mock__legend {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.75rem;
+    font-size: 0.75rem;
+    color: var(--muted);
+  }
+
+  .mock__legend span {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.4rem;
+  }
+
+  .mock__legend i {
+    width: 0.6rem;
+    height: 0.6rem;
+    border-radius: 2px;
+    background: var(--c, var(--accent));
+  }
+
+  .mock__legend .mock__i-rule {
+    background: transparent;
+    border-top: 2px dashed var(--muted);
+    border-radius: 0;
+    height: 0;
+    width: 0.9rem;
+  }
+
+  .mock__rows {
+    display: grid;
+    gap: 0.35rem;
+  }
+
+  .mock__row {
+    display: flex;
+    align-items: baseline;
+    justify-content: space-between;
+    gap: 1rem;
+    padding: 0.5rem 0.65rem;
+    border: 1px solid var(--border);
+    border-radius: var(--radius-sm);
+    font-size: 0.8rem;
+  }
+
+  .mock__row span {
+    color: var(--muted);
+  }
+
+  .mock__layers {
+    display: grid;
+    gap: 0.85rem;
+  }
+
+  .mock__layer {
+    display: grid;
+    gap: 0.35rem;
+    font-size: 0.78rem;
+    color: var(--muted);
+  }
+
+  .mock__track {
+    height: 0.6rem;
+    border-radius: 999px;
+    background: var(--border);
+    overflow: hidden;
+  }
+
+  .mock__fill {
+    height: 100%;
+    border-radius: inherit;
+    background: var(--accent);
+  }
+
+  .mock__fill--full {
+    background: var(--success);
+  }
+
+  .mock__fill--gap {
+    background: var(--warning);
+  }
+
+  .mock__svg {
+    width: 100%;
+    height: auto;
+  }
+
+  .mock__area {
+    fill: var(--accent-soft);
+  }
+
+  .mock__line {
+    fill: none;
+    stroke: var(--accent);
+    stroke-width: 2.5;
+    stroke-linecap: round;
+  }
+
+  .mock__rule {
+    stroke: var(--muted);
+    stroke-width: 1.5;
+    stroke-dasharray: 5 5;
+    opacity: 0.7;
+  }
+</style>

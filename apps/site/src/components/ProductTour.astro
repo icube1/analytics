@@ -1,0 +1,168 @@
+---
+import ProductMockup from "./ProductMockup.astro";
+
+type Area = {
+  kicker: string;
+  title: string;
+  lead: string;
+  bullets: string[];
+  variant: "statement" | "investments" | "resilience" | "journey";
+  link?: { href: string; label: string };
+};
+
+const areas: Area[] = [
+  {
+    kicker: "Выписка",
+    title: "Банковские выписки — в понятную картину",
+    lead:
+      "Загрузите CSV-выписку — Gala объединит файлы, уберёт дубли и покажет, куда уходят деньги.",
+    bullets: [
+      "Расходы по категориям, топ мерчантов и дневной денежный поток",
+      "Фильтры по дате, категории, мерчанту, сумме и типу операции",
+      "Полная таблица транзакций с сортировкой",
+    ],
+    variant: "statement",
+  },
+  {
+    kicker: "Инвестиции",
+    title: "Портфель с реальной доходностью и налогами",
+    lead:
+      "Импортируйте брокерский отчёт — позиции, аллокация и доходность денег во времени.",
+    bullets: [
+      "XIRR — доходность с учётом дат всех взносов и итогового баланса",
+      "НКД, счета и ИИС (типы 1/2/3) в одной сводке",
+      "Оценка налогов НДФЛ: пятиступенчатая шкала, вычеты и перенос убытков",
+    ],
+    variant: "investments",
+  },
+  {
+    kicker: "Устойчивость",
+    title: "Резервы по слоям и долги в контексте",
+    lead:
+      "Сколько ликвидности нужно на ближайшие платежи, непредвиденное и долгий период без дохода.",
+    bullets: [
+      "Шесть слоёв вместо одной «подушки на N месяцев»",
+      "Сравнение стратегий при наличии долгов",
+      "Семейные сценарии: доход, иждивенцы, время поиска работы",
+    ],
+    variant: "resilience",
+    link: { href: "#resilience", label: "Подробнее о слоях резерва" },
+  },
+  {
+    kicker: "Путь",
+    title: "Долгосрочный план — от сегодня до цели",
+    lead:
+      "Модель роста капитала с взносами, инфляцией и налогами, чтобы понять, хватает ли темпа.",
+    bullets: [
+      "Сложный процент и безопасное снятие",
+      "Взносы, налоги и инфляция в одной модели",
+      "Понятно, достижима ли цель при вашем темпе — без «гарантированного дохода»",
+    ],
+    variant: "journey",
+  },
+];
+---
+
+<section id="features" class="section" aria-labelledby="features-heading">
+  <div class="container">
+    <div class="tour__intro">
+      <p class="eyebrow">Что умеет Gala</p>
+      <h2 id="features-heading">Четыре раздела — одна картина ваших финансов</h2>
+      <p class="lead">
+        От выписки до долгосрочного плана. Gala — инструмент личной аналитики,
+        а не продажа финансовых продуктов: без «лучших акций» и обещаний
+        доходности.
+      </p>
+    </div>
+
+    <div class="tour__list">
+      {
+        areas.map((area, i) => (
+          <div class:list={["tour__row", { "tour__row--flip": i % 2 === 1 }]}>
+            <div class="tour__text">
+              <p class="eyebrow">{area.kicker}</p>
+              <h3>{area.title}</h3>
+              <p class="tour__lead">{area.lead}</p>
+              <ul class="tour__bullets">
+                {area.bullets.map((b) => <li>{b}</li>)}
+              </ul>
+              {area.link && (
+                <a class="tour__more" href={area.link.href}>{area.link.label}</a>
+              )}
+            </div>
+            <div class="tour__visual">
+              <ProductMockup variant={area.variant} />
+            </div>
+          </div>
+        ))
+      }
+    </div>
+  </div>
+</section>
+
+<style>
+  .tour__intro {
+    max-width: 46rem;
+    margin-bottom: var(--space-3xl);
+  }
+
+  .tour__intro h2 {
+    margin: 0 0 var(--space-md);
+    font-size: clamp(1.6rem, 3.2vw, 2.25rem);
+  }
+
+  .tour__list {
+    display: grid;
+    gap: var(--space-4xl);
+  }
+
+  .tour__row {
+    display: grid;
+    gap: var(--space-xl);
+    align-items: center;
+  }
+
+  @media (min-width: 56rem) {
+    .tour__row {
+      grid-template-columns: 1fr 1fr;
+      gap: var(--space-3xl);
+    }
+
+    .tour__row--flip .tour__text {
+      order: 2;
+    }
+
+    .tour__row--flip .tour__visual {
+      order: 1;
+    }
+  }
+
+  .tour__text h3 {
+    margin: 0 0 var(--space-sm);
+    font-size: clamp(1.35rem, 2.6vw, 1.75rem);
+  }
+
+  .tour__lead {
+    margin: 0 0 var(--space-md);
+    color: var(--muted);
+    max-width: 40ch;
+  }
+
+  .tour__bullets {
+    margin: 0 0 var(--space-md);
+    padding-left: 1.1rem;
+    display: grid;
+    gap: var(--space-xs);
+    color: var(--muted);
+    font-size: 0.95rem;
+  }
+
+  .tour__more {
+    font-weight: 600;
+    font-size: 0.95rem;
+  }
+
+  .tour__visual {
+    min-width: 0;
+  }
+</style>

@@ -1,75 +1,132 @@
 ---
+import ProductMockup from "./ProductMockup.astro";
+
 const appUrl = "https://app.gala-soft.ru";
+const trust = [
+  "Данные считаются локально; облачная синхронизация — по желанию",
+  "XIRR, НКД, ИИС и налоги — по вашим данным, без обещаний доходности",
+  "Работает в браузере; вход не обязателен для локального режима",
+];
 ---
 
-<section class="hero section">
+<section class="hero">
   <div class="container hero__grid">
-    <div>
-      <p class="eyebrow">Финансовая устойчивость</p>
+    <div class="hero__copy">
+      <p class="eyebrow">Личная финансовая аналитика</p>
       <h1 class="hero__title">
-        Резервы по слоям, долги в контексте и сценарии для семьи — без обещаний
-        «гарантированного дохода»
+        Разберитесь в своих деньгах: выписки, портфель и план — в одном месте
       </h1>
       <p class="lead hero__lead">
-        Gala помогает увидеть, сколько ликвидности нужно на ближайшие платежи,
-        непредвиденные события и долгий период без дохода — с учётом долговой
-        нагрузки и жизненных обстоятельств. Расчёты показывают диапазоны и
-        факторы, а не единственно верный ответ.
+        Gala превращает банковские выписки и брокерские отчёты в понятную
+        картину: расходы по категориям, доходность портфеля с учётом НКД и
+        налогов, счета и ИИС — и помогает спланировать резервы
+        («Устойчивость») и долгосрочную цель («Путь»). Расчёты — на ваших
+        данных и у вас под рукой.
       </p>
       <div class="hero__actions">
-        <a class="btn btn--primary" href={appUrl}>Перейти в приложение</a>
-        <a class="btn btn--secondary" href="#demo">Попробовать демо</a>
+        <a class="btn btn--primary" href={appUrl}>Открыть приложение</a>
+        <a class="btn btn--secondary" href="#demo">Посмотреть демо</a>
       </div>
-    </div>
-    <aside class="card hero__aside" aria-label="Ключевые принципы">
-      <ul class="hero__list">
-        <li>Многослойные резервы вместо одной «подушки на N месяцев»</li>
-        <li>Сравнение стратегий при наличии долгов</li>
-        <li>Семейные сценарии: доход, иждивенцы, поиск работы</li>
-        <li>Мгновенная обратная связь при изменении предположений</li>
-        <li>Долгосрочная независимость — после достижения выбранного диапазона</li>
-        <li>Данные остаются у вас; без сторонних трекеров</li>
+      <ul class="hero__trust">
+        {trust.map((item) => <li>{item}</li>)}
       </ul>
-    </aside>
+    </div>
+
+    <div class="hero__visual">
+      <ProductMockup variant="statement" />
+      <p class="hero__caption">
+        Пример раздела «Выписка». В приложении четыре раздела: Выписка,
+        Устойчивость, Путь и Инвестиции.
+      </p>
+    </div>
   </div>
 </section>
 
 <style>
+  .hero {
+    position: relative;
+    padding-block: var(--space-3xl) var(--space-2xl);
+    overflow: hidden;
+  }
+
+  .hero::before {
+    content: "";
+    position: absolute;
+    inset: 0;
+    background:
+      radial-gradient(60% 70% at 78% 8%, var(--accent-soft), transparent 70%),
+      radial-gradient(40% 50% at 12% 90%, var(--accent-soft), transparent 65%);
+    pointer-events: none;
+  }
+
   .hero__grid {
+    position: relative;
     display: grid;
     gap: var(--space-2xl);
-    align-items: start;
+    align-items: center;
   }
 
   @media (min-width: 56rem) {
     .hero__grid {
-      grid-template-columns: 1.2fr 0.8fr;
+      grid-template-columns: 1.05fr 0.95fr;
     }
   }
 
   .hero__title {
     margin: 0 0 var(--space-md);
-    font-size: clamp(1.9rem, 4vw, 2.75rem);
-    line-height: 1.15;
-    letter-spacing: -0.02em;
+    font-size: clamp(2rem, 4.5vw, 3rem);
+    line-height: 1.12;
+    letter-spacing: -0.025em;
+    max-width: 18ch;
   }
 
   .hero__lead {
     margin-bottom: var(--space-xl);
+    max-width: 46ch;
   }
 
   .hero__actions {
     display: flex;
     flex-wrap: wrap;
     gap: var(--space-md);
+    margin-bottom: var(--space-xl);
   }
 
-  .hero__list {
+  .hero__trust {
     margin: 0;
-    padding-left: 1.1rem;
+    padding: 0;
+    list-style: none;
     display: grid;
     gap: var(--space-sm);
+  }
+
+  .hero__trust li {
+    position: relative;
+    padding-left: 1.4rem;
     color: var(--muted);
-    font-size: 0.95rem;
+    font-size: 0.92rem;
+  }
+
+  .hero__trust li::before {
+    content: "";
+    position: absolute;
+    left: 0;
+    top: 0.55em;
+    width: 0.55rem;
+    height: 0.55rem;
+    border-radius: 999px;
+    background: var(--success);
+  }
+
+  .hero__visual {
+    display: grid;
+    gap: var(--space-sm);
+  }
+
+  .hero__caption {
+    margin: 0;
+    text-align: center;
+    font-size: 0.8rem;
+    color: var(--muted);
   }
 </style>

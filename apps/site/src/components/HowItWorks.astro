@@ -1,0 +1,102 @@
+---
+const steps = [
+  {
+    title: "Загрузите свои данные",
+    body: "CSV-выписка банка или HTML-отчёт брокера. Файлы обрабатываются на вашем устройстве и не отправляются третьим лицам.",
+  },
+  {
+    title: "Посмотрите разбивку",
+    body: "Расходы по категориям, доходность XIRR, НКД, налоги по счетам и ИИС — сводка появляется сразу после импорта.",
+  },
+  {
+    title: "Спланируйте дальше",
+    body: "«Устойчивость» — для резервов и долгов, «Путь» — для долгосрочной цели. Каждая цифра с пояснением факторов, а не «верный ответ».",
+  },
+];
+---
+
+<section id="how" class="section section--band" aria-labelledby="how-heading">
+  <div class="container">
+    <div class="how__intro">
+      <p class="eyebrow">Как это работает</p>
+      <h2 id="how-heading">Три шага до понятной картины</h2>
+    </div>
+
+    <ol class="how__steps">
+      {
+        steps.map((step, i) => (
+          <li class="how__step">
+            <span class="how__num" aria-hidden="true">{i + 1}</span>
+            <div>
+              <h3>{step.title}</h3>
+              <p>{step.body}</p>
+            </div>
+          </li>
+        ))
+      }
+    </ol>
+  </div>
+</section>
+
+<style>
+  .section--band {
+    background: color-mix(in srgb, var(--accent-soft) 45%, var(--background));
+    border-block: 1px solid var(--border);
+  }
+
+  .how__intro {
+    margin-bottom: var(--space-2xl);
+  }
+
+  .how__intro h2 {
+    margin: 0 0 var(--space-md);
+    font-size: clamp(1.6rem, 3.2vw, 2.25rem);
+  }
+
+  .how__steps {
+    margin: 0;
+    padding: 0;
+    list-style: none;
+    display: grid;
+    gap: var(--space-xl);
+    counter-reset: step;
+  }
+
+  @media (min-width: 48rem) {
+    .how__steps {
+      grid-template-columns: repeat(3, minmax(0, 1fr));
+      gap: var(--space-lg);
+    }
+  }
+
+  .how__step {
+    position: relative;
+    display: grid;
+    grid-template-columns: auto 1fr;
+    gap: var(--space-md);
+    align-items: start;
+  }
+
+  .how__num {
+    display: grid;
+    place-items: center;
+    width: 2.25rem;
+    height: 2.25rem;
+    border-radius: 999px;
+    background: var(--accent);
+    color: var(--on-accent);
+    font-weight: 700;
+    font-size: 0.95rem;
+  }
+
+  .how__step h3 {
+    margin: 0 0 var(--space-xs);
+    font-size: 1.1rem;
+  }
+
+  .how__step p {
+    margin: 0;
+    color: var(--muted);
+    font-size: 0.95rem;
+  }
+</style>
