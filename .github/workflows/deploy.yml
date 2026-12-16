@@ -108,6 +108,13 @@ jobs:
             set -euo pipefail
             APP_DIR=/opt/analytics
             RELEASE_DIR=/tmp/analytics-deploy
+            # Платформенный cutover уже включён — Next больше не обслуживает публичный трафик,
+            # не трогаем его (иначе деплой снова включит analytics.service).
+            if [[ -f /etc/nginx/conf.d/analytics-platform-site.conf ]] \
+               && [[ ! -f /etc/nginx/conf.d/analytics.conf ]]; then
+              echo "Platform cutover active; skipping Next deploy."
+              exit 0
+            fi
             # Distro detection: RHEL/Alma (dnf) vs Debian/Ubuntu (apt).
             PKG_MANAGER=""
             NGINX_USER="www-data"

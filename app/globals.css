@@ -1,5 +1,11 @@
 @import "tailwindcss";
 
+/* Vite SPA root (apps/web) не видит компоненты в корне репо — добавляем явно. */
+@source "../components";
+@source "../lib";
+@source "../app";
+@source "../apps/web/src";
+
 @custom-variant dark (&:where(.dark, .dark *));
 
 :root {
