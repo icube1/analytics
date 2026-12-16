@@ -23,8 +23,30 @@ Public traffic (unchanged)
 
 Disabled nginx vhosts in `deploy/blue-green/*.conf.disabled` mirror HTTP/2 + TLS 1.2
 for future cutover. Public site/app/api vhosts use application sessions, **not**
-HTTP Basic. Metrics keeps Basic (`htpasswd` must be `root:www-data` mode `640`
-so nginx workers can read it). They are **not** enabled until `PLATFORM_CUTOVER=1`.
+HTTP Basic. Metrics keeps Basic (`htpasswd` must be readable by nginx workers:
+`root:www-data` mode `640` on Debian/Ubuntu, `root:nginx` mode `640` on
+RHEL/AlmaLinux). They are **not** enabled until `PLATFORM_CUTOVER=1`.
+
+## Nginx layout (distro-independent)
+
+`cutover-platform-release.sh` detects the nginx layout at runtime:
+
+| Distro | Vhost dir | Enable mechanism | Worker group |
+|--------|-----------|------------------|--------------|
+| Debian/Ubuntu | `/etc/nginx/sites-available` | symlink in `/etc/nginx/sites-enabled` | `www-data` |
+| RHEL/AlmaLinux | `/etc/nginx/conf.d/*.conf` | file present = enabled | `nginx` |
+
+- If `/etc/nginx/sites-available` exists, the Debian layout is used (vhost names
+  `analytics-platform-site/app/api/metrics`, enabled via `sites-enabled` symlinks).
+- Otherwise vhosts install as `/etc/nginx/conf.d/analytics-platform-*.conf` and are
+  live immediately (nginx loads every `*.conf`).
+- The Next public vhost is retired as `/etc/nginx/sites-enabled/analytics` on Debian,
+  or by renaming `/etc/nginx/conf.d/analytics.conf` to `analytics.conf.disabled` on
+  RHEL/AlmaLinux.
+- The nginx worker group is auto-detected with `getent group nginx || www-data`;
+  override with `PLATFORM_NGINX_GROUP` if neither exists.
+- When SELinux is enforcing, installed configs are relabelled with `restorecon`;
+  this is a no-op when SELinux is disabled or permissive.
 
 ## Commands
 
@@ -131,8 +153,12 @@ This rewinds `staging/current` → `staging/previous`, restarts `finance-api`, a
 1. Re-enable Next production:
    ```bash
    systemctl enable --now analytics
+   # Debian/Ubuntu (sites-available layout):
    ln -sf /etc/nginx/sites-available/analytics /etc/nginx/sites-enabled/analytics
    rm -f /etc/nginx/sites-enabled/analytics-platform-*
+   # RHEL/AlmaLinux (conf.d layout):
+   # mv /etc/nginx/conf.d/analytics.conf.disabled /etc/nginx/conf.d/analytics.conf
+   # rm -f /etc/nginx/conf.d/analytics-platform-*.conf
    nginx -t && systemctl reload nginx
    ```
 2. Roll back staging release (command above).

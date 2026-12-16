@@ -46,6 +46,68 @@ wait_for_health() {
   return 1
 }
 
+# Extract a scalar from a JSON document by dotted path, without requiring jq.
+# Prefers python3, then node, then jq (whichever is available). Prints the raw
+# value and returns 0 only when a non-null value is found; returns non-zero for
+# a missing/null key or when no JSON tool exists. Callers fall back to a default.
+json_path() {
+  local json_text="$1" path="$2" val=""
+  if command -v python3 >/dev/null 2>&1; then
+    if val="$(printf '%s' "$json_text" | python3 -c '
+import sys, json
+try:
+    doc = json.load(sys.stdin)
+except Exception:
+    sys.exit(1)
+for key in sys.argv[1].split("."):
+    if not isinstance(doc, dict) or key not in doc:
+        sys.exit(1)
+    doc = doc[key]
+if doc is None:
+    sys.exit(1)
+if isinstance(doc, bool):
+    sys.stdout.write("true" if doc else "false")
+else:
+    sys.stdout.write(str(doc))
+' "$path")"; then
+      printf '%s' "$val"
+      return 0
+    fi
+    return 1
+  fi
+  if command -v node >/dev/null 2>&1; then
+    if val="$(printf '%s' "$json_text" | node -e '
+let s = "";
+process.stdin.setEncoding("utf8");
+process.stdin.on("data", (c) => { s += c; });
+process.stdin.on("end", () => {
+  try {
+    let v = JSON.parse(s);
+    for (const k of process.argv[1].split(".")) {
+      if (v === null || typeof v !== "object" || !(k in v)) process.exit(1);
+      v = v[k];
+    }
+    if (v === null || v === undefined) process.exit(1);
+    process.stdout.write(typeof v === "string" ? v : JSON.stringify(v));
+  } catch { process.exit(1); }
+});
+' "$path")"; then
+      printf '%s' "$val"
+      return 0
+    fi
+    return 1
+  fi
+  if command -v jq >/dev/null 2>&1; then
+    if val="$(printf '%s' "$json_text" | jq -er ".$path")"; then
+      printf '%s' "$val"
+      return 0
+    fi
+    return 1
+  fi
+  echo "json_path: no JSON tool available (install python3, node, or jq)" >&2
+  return 1
+}
+
 [[ -L "$STAGING_LINK" ]] || { echo "Missing staging release symlink: $STAGING_LINK" >&2; exit 1; }
 RELEASE_DIR="$(readlink -f "$STAGING_LINK")"
 MANIFEST="$RELEASE_DIR/manifest.json"
@@ -91,27 +153,33 @@ if ! wait_for_health "$HEALTH_URL"; then
 fi
 
 health_json="$(curl -fsS "$HEALTH_URL")"
-echo "$health_json" | jq -e '.database == "ok"' >/dev/null || {
+db_status="$(json_path "$health_json" database || true)"
+if [[ "$db_status" != "ok" ]]; then
   echo "Migration/DB check failed: $health_json" >&2
   exit 1
-}
+fi
 
 BACKUP_FIXTURE="$ROOT/fixtures/finance-api/backup-v1-minimal.json"
 if [[ -f "$RELEASE_DIR/finance-api/bin/finance-api-migrate" && -f "$BACKUP_FIXTURE" ]]; then
   MIGRATE_DATA="$(mktemp -d)"
-  FINANCE_API_DATA_DIR="$MIGRATE_DATA" \
+  checksum_json="$(FINANCE_API_DATA_DIR="$MIGRATE_DATA" \
     "$RELEASE_DIR/finance-api/bin/finance-api-migrate" checksum \
-      --backup "$BACKUP_FIXTURE" \
-    | jq -e '.sourceFingerprint != null and .sourceFingerprint != ""' >/dev/null
+      --backup "$BACKUP_FIXTURE")"
+  fingerprint="$(json_path "$checksum_json" sourceFingerprint || true)"
+  if [[ -z "$fingerprint" ]]; then
+    echo "Migration checksum missing sourceFingerprint: $checksum_json" >&2
+    exit 1
+  fi
   rm -rf "$MIGRATE_DATA"
 fi
 
-finance_api_bytes="$(jq -r '.components.financeApiBytes // 0' "$MANIFEST")"
-migrate_bytes="$(jq -r '.components.financeApiMigrateBytes // 0' "$MANIFEST")"
-web_bytes="$(jq -r '.components.webDistBytes // 0' "$MANIFEST")"
-site_bytes="$(jq -r '.components.siteDistBytes // 0' "$MANIFEST")"
-metrics_bytes="$(jq -r '.components.metricsDistBytes // 0' "$MANIFEST")"
-next_bytes="$(jq -r '.components.nextFallbackBytes // 0' "$MANIFEST")"
+manifest_json="$(cat "$MANIFEST")"
+finance_api_bytes="$(json_path "$manifest_json" components.financeApiBytes || true)"; finance_api_bytes="${finance_api_bytes:-0}"
+migrate_bytes="$(json_path "$manifest_json" components.financeApiMigrateBytes || true)"; migrate_bytes="${migrate_bytes:-0}"
+web_bytes="$(json_path "$manifest_json" components.webDistBytes || true)"; web_bytes="${web_bytes:-0}"
+site_bytes="$(json_path "$manifest_json" components.siteDistBytes || true)"; site_bytes="${site_bytes:-0}"
+metrics_bytes="$(json_path "$manifest_json" components.metricsDistBytes || true)"; metrics_bytes="${metrics_bytes:-0}"
+next_bytes="$(json_path "$manifest_json" components.nextFallbackBytes || true)"; next_bytes="${next_bytes:-0}"
 
 mkdir -p "$REPORT_DIR"
 cat >"$REPORT_DIR/platform-smoke.json" <<EOF

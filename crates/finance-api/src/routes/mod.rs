@@ -1,4 +1,5 @@
 mod auth;
+mod backup;
 mod billing;
 mod broker_imports;
 mod export;
@@ -23,6 +24,7 @@ pub fn router(state: &AppState) -> Router<AppState> {
         .merge(statements::router())
         .merge(broker_imports::router())
         .merge(export::router())
+        .merge(backup::router())
         .merge(billing::checkout_router())
         .layer(session_layer);
 

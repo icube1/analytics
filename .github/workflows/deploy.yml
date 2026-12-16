@@ -55,7 +55,23 @@ jobs:
           workspaces: .
       - run: |
           npm ci
-          bash scripts/package-platform-release.sh platform-release.tar.gz
+          npm run build:web
+          npm run build:site
+          npm run build:metrics-dashboard
+          npm run build
+          bash scripts/prepare-standalone.sh
+          rustup target add x86_64-unknown-linux-musl
+          sudo apt-get update && sudo apt-get install -y musl-tools
+          CC_x86_64_unknown_linux_musl=musl-gcc \
+          CARGO_TARGET_X86_64_UNKNOWN_LINUX_MUSL_LINKER=musl-gcc \
+            cargo build --release -p finance-api --target x86_64-unknown-linux-musl
+          if ldd target/x86_64-unknown-linux-musl/release/finance-api >/dev/null 2>&1; then
+            echo "ERROR: finance-api is dynamically linked (expected static musl)" >&2
+            exit 1
+          fi
+          cp target/x86_64-unknown-linux-musl/release/finance-api target/release/finance-api
+          cp target/x86_64-unknown-linux-musl/release/finance-api-migrate target/release/finance-api-migrate
+          bash scripts/package-platform-release.sh platform-release.tar.gz --skip-build
           PLATFORM_APP_ROOT="$PWD/.platform-local/opt/analytics-platform" \
             bash scripts/deploy-platform-release.sh platform-release.tar.gz --local
       - uses: actions/upload-artifact@v4
@@ -96,12 +112,34 @@ jobs:
             set -euo pipefail
             APP_DIR=/opt/analytics
             RELEASE_DIR=/tmp/analytics-deploy
-            if ! command -v node >/dev/null; then
-              curl -fsSL https://deb.nodesource.com/setup_20.x | bash -
-              apt-get install -y nodejs
+            # Distro detection: RHEL/Alma (dnf) vs Debian/Ubuntu (apt).
+            PKG_MANAGER=""
+            NGINX_USER="www-data"
+            if command -v dnf >/dev/null 2>&1; then
+              PKG_MANAGER="dnf"
+              NGINX_USER="nginx"
+            elif command -v apt-get >/dev/null 2>&1; then
+              PKG_MANAGER="apt"
+            else
+              echo "Unsupported distro: neither dnf nor apt-get found" >&2
+              exit 1
             fi
-            if ! command -v nginx >/dev/null; then
-              DEBIAN_FRONTEND=noninteractive apt-get install -y nginx
+            if ! command -v node >/dev/null 2>&1; then
+              if [[ "$PKG_MANAGER" == "dnf" ]]; then
+                curl -fsSL https://rpm.nodesource.com/setup_20.x | bash -
+                dnf install -y nodejs
+              else
+                curl -fsSL https://deb.nodesource.com/setup_20.x | bash -
+                apt-get update
+                apt-get install -y nodejs
+              fi
+            fi
+            if ! command -v nginx >/dev/null 2>&1; then
+              if [[ "$PKG_MANAGER" == "dnf" ]]; then
+                dnf install -y nginx
+              else
+                DEBIAN_FRONTEND=noninteractive apt-get install -y nginx
+              fi
             fi
             if ! id analytics >/dev/null 2>&1; then
               useradd --system --home-dir "$APP_DIR" --shell /usr/sbin/nologin analytics
@@ -125,7 +163,7 @@ jobs:
             fi
             chmod 600 "$AUTH_ENV"
             if [ -f /etc/nginx/.htpasswd-analytics ]; then
-              chown root:www-data /etc/nginx/.htpasswd-analytics || true
+              chown root:"$NGINX_USER" /etc/nginx/.htpasswd-analytics || true
               chmod 640 /etc/nginx/.htpasswd-analytics
             fi
             . "$AUTH_ENV"
@@ -147,9 +185,21 @@ jobs:
             systemctl daemon-reload
             systemctl enable analytics
             systemctl restart analytics
-            install -m 644 "$RELEASE_DIR/deploy/nginx-analytics.conf" /etc/nginx/sites-available/analytics
-            ln -sf /etc/nginx/sites-available/analytics /etc/nginx/sites-enabled/analytics
-            rm -f /etc/nginx/sites-enabled/default
+            if [[ "$PKG_MANAGER" == "dnf" ]]; then
+              install -d /etc/nginx/conf.d
+              # RHEL/Alma ships a catch-all `server { listen 80 ... }` block in
+              # nginx.conf; strip any `default_server` marker on :80 there so our
+              # conf.d/analytics.conf (the only :80 default_server) does not hit
+              # "duplicate default server". No-op if the marker is absent.
+              sed -i -E 's/\b80[[:space:]]+default_server\b/80/' /etc/nginx/nginx.conf
+              install -m 644 "$RELEASE_DIR/deploy/nginx-analytics.conf" /etc/nginx/conf.d/analytics.conf
+              rm -f /etc/nginx/conf.d/default.conf
+            else
+              install -d /etc/nginx/sites-available /etc/nginx/sites-enabled
+              install -m 644 "$RELEASE_DIR/deploy/nginx-analytics.conf" /etc/nginx/sites-available/analytics
+              ln -sf /etc/nginx/sites-available/analytics /etc/nginx/sites-enabled/analytics
+              rm -f /etc/nginx/sites-enabled/default
+            fi
             nginx -t
             systemctl enable nginx
             systemctl reload nginx

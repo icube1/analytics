@@ -190,6 +190,94 @@ impl StatementRepository {
             .read_bytes(scope, blob_id)
             .await
     }
+
+    pub async fn find_by_file_name(
+        &self,
+        scope: TenantScope,
+        file_name: &str,
+    ) -> ApiResult<Option<StatementRecord>> {
+        let row = sqlx::query_as::<
+            _,
+            (
+                String,
+                String,
+                String,
+                String,
+                Option<String>,
+                i64,
+                Option<String>,
+                Option<String>,
+                String,
+                Option<String>,
+                Option<String>,
+                String,
+                String,
+            ),
+        >(
+            "SELECT id, household_id, source_type, file_name, content_type, byte_size,
+                    checksum_sha256, content_blob_id, provenance_source, retention_until,
+                    imported_by_user_id, imported_at, metadata_json
+             FROM statements
+             WHERE household_id = ?1 AND file_name = ?2
+             ORDER BY imported_at DESC
+             LIMIT 1",
+        )
+        .bind(scope.household_id().to_string())
+        .bind(file_name)
+        .fetch_optional(&self.pool)
+        .await?;
+
+        row.map(map_row).transpose()
+    }
+
+    pub async fn delete_all_for_household(&self, scope: TenantScope) -> ApiResult<u64> {
+        let result = sqlx::query("DELETE FROM statements WHERE household_id = ?1")
+            .bind(scope.household_id().to_string())
+            .execute(&self.pool)
+            .await?;
+        Ok(result.rows_affected())
+    }
+
+    /// Upsert по имени файла (merge-push): та же выписка с тем же содержимым — no-op,
+    /// та же выписка с новым содержимым — заменяется, новая выписка — создаётся.
+    /// Остальные выписки household не трогаются.
+    #[allow(clippy::too_many_arguments)]
+    pub async fn upsert_by_file_name(
+        &self,
+        scope: TenantScope,
+        source_type: &str,
+        file_name: &str,
+        content_type: Option<&str>,
+        bytes: &[u8],
+        provenance_source: &str,
+        imported_by_user_id: Option<Uuid>,
+        metadata_json: &str,
+    ) -> ApiResult<StatementRecord> {
+        let checksum = sha256_hex(bytes);
+        if let Some(existing) = self.find_by_file_name(scope, file_name).await? {
+            if existing.checksum_sha256.as_deref() == Some(checksum.as_str()) {
+                return Ok(existing);
+            }
+            // То же имя файла, новое содержимое: удаляем старую строку, затем создаём заново,
+            // чтобы не конфликтовать с UNIQUE (household_id, checksum_sha256).
+            sqlx::query("DELETE FROM statements WHERE household_id = ?1 AND id = ?2")
+                .bind(scope.household_id().to_string())
+                .bind(existing.id.to_string())
+                .execute(&self.pool)
+                .await?;
+        }
+        self.create_with_content(
+            scope,
+            source_type,
+            file_name,
+            content_type,
+            bytes,
+            provenance_source,
+            imported_by_user_id,
+            metadata_json,
+        )
+        .await
+    }
 }
 
 fn map_row(

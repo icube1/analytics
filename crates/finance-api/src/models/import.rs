@@ -182,3 +182,24 @@ pub fn backup_export(
             .collect(),
     }
 }
+
+#[derive(Clone, Debug, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct BackupFullExportResponse {
+    pub format_version: i64,
+    pub exported_at: String,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub active_portfolio_id: Option<String>,
+    pub portfolios: Vec<serde_json::Value>,
+    pub statements: Vec<BackupStatementExport>,
+}
+
+#[derive(Clone, Debug, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct BackupApplyResponse {
+    pub ok: bool,
+    pub format_version: i64,
+    pub exported_at: String,
+    pub portfolios: usize,
+    pub statements: usize,
+}

@@ -87,3 +87,11 @@ sudo cat /etc/analytics-auth.env
 
 Удалён 16.12.2026 вместе с `/opt/analytics-test`, сервисом `analytics-test` и
 слотом nginx. Проверка изменений — только локально/в CI.
+
+## 7. Blue-green платформа
+
+Staging-путь платформы (`docs/blue-green-deployment.md`, `deploy/blue-green/`) не
+трогает публичный Next до `PLATFORM_CUTOVER=1`. Скрипты cutover/smoke/rollback
+работают и на Debian/Ubuntu (`sites-available` + `www-data`), и на RHEL/AlmaLinux
+(`/etc/nginx/conf.d` + `nginx`) — раскладка nginx и группа воркеров определяются
+автоматически, `smoke` не требует `jq`.

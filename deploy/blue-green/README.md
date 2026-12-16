@@ -35,3 +35,18 @@ PLATFORM_CUTOVER=1 bash scripts/cutover-platform-release.sh
 ```
 
 See `docs/blue-green-deployment.md` for cutover prerequisites and rollback.
+
+## Nginx layout (distro-independent)
+
+`cutover-platform-release.sh` works on both Debian/Ubuntu and RHEL/AlmaLinux:
+
+- **Debian/Ubuntu** — vhosts install to `/etc/nginx/sites-available`, enabled via
+  `sites-enabled` symlinks; nginx workers run as `www-data`.
+- **RHEL/AlmaLinux** — nginx loads `/etc/nginx/conf.d/*.conf` directly; vhosts install
+  as `analytics-platform-*.conf` and are live immediately; workers run as `nginx`.
+
+Layout and worker group are auto-detected at runtime (override with
+`PLATFORM_NGINX_GROUP`). The Next public vhost is retired as
+`sites-enabled/analytics` (Debian) or by renaming `conf.d/analytics.conf` to
+`analytics.conf.disabled` (RHEL/Alma). The metrics `htpasswd` must be
+`root:<www-data|nginx>` mode `640`.

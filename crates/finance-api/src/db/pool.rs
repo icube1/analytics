@@ -19,12 +19,10 @@ pub async fn connect(config: &Config) -> ApiResult<SqlitePool> {
         .connect_with(connect_options)
         .await?;
 
-    let migrations = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("migrations");
-    let migrator = sqlx::migrate::Migrator::new(migrations.as_path())
-        .await
-        .map_err(|error| ApiError::Config {
-            message: format!("failed to load migrations: {error}"),
-        })?;
+    // Migrations are embedded into the binary at compile time via `sqlx::migrate!`,
+    // so no `migrations/` directory is required at runtime (e.g. on the VPS, where
+    // the migrations directory is not shipped in the tarball).
+    let migrator = sqlx::migrate!("./migrations");
     migrator
         .run(&pool)
         .await
