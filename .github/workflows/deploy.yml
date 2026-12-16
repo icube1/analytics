@@ -61,7 +61,7 @@ jobs:
           npm run build
           bash scripts/prepare-standalone.sh
           docker run --rm -v "$PWD":/src -w /src almalinux:9 bash -ec '
-            dnf install -y gcc make tar gzip curl ca-certificates >/dev/null
+            dnf install -y gcc make tar gzip ca-certificates >/dev/null
             curl -sSf https://sh.rustup.rs | sh -s -- -y --profile minimal --default-toolchain 1.88.0 >/dev/null
             export PATH="$HOME/.cargo/bin:$PATH"
             cargo build --release -p finance-api --bins
@@ -201,15 +201,19 @@ jobs:
             nginx -t
             systemctl enable nginx
             systemctl reload nginx
-            i=0
-            until curl -fsS -o /dev/null -H 'Accept: text/html' http://127.0.0.1:3000/login; do
-              i=$((i+1))
-              if [ "$i" -ge 20 ]; then
-                journalctl -u analytics -n 80 --no-pager || true
-                exit 1
+            sleep 1
+            ready=0
+            for i in $(seq 1 30); do
+              if curl -fsS -o /dev/null -H 'Accept: text/html' http://127.0.0.1:3000/login 2>/dev/null; then
+                ready=1
+                break
               fi
               sleep 1
             done
+            if [ "$ready" != "1" ]; then
+              journalctl -u analytics -n 80 --no-pager || true
+              exit 1
+            fi
             COOKIE_JAR="$(mktemp)"
             LOGIN_JSON="$(
               ANALYTICS_ADMIN_LOGIN="${ANALYTICS_ADMIN_LOGIN:-admin}" \
