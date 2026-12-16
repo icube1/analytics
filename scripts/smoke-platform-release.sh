@@ -162,7 +162,7 @@ fi
 BACKUP_FIXTURE="$ROOT/fixtures/finance-api/backup-v1-minimal.json"
 if [[ -f "$RELEASE_DIR/finance-api/bin/finance-api-migrate" && -f "$BACKUP_FIXTURE" ]]; then
   MIGRATE_DATA="$(mktemp -d)"
-  checksum_json="$(FINANCE_API_DATA_DIR="$MIGRATE_DATA" \
+  checksum_json="$(FINANCE_API_DATA_DIR="$MIGRATE_DATA" RUST_LOG=off \
     "$RELEASE_DIR/finance-api/bin/finance-api-migrate" checksum \
       --backup "$BACKUP_FIXTURE")"
   fingerprint="$(json_path "$checksum_json" sourceFingerprint || true)"
