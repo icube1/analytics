@@ -9,6 +9,7 @@ fn bearer(token: &str) -> String {
     format!("Bearer {token}")
 }
 
+#[allow(clippy::needless_pass_by_value)]
 fn seed_document(document: serde_json::Value) -> serde_json::Value {
     json!({ "schemaVersion": 1, "baseRevision": 0, "document": document })
 }
