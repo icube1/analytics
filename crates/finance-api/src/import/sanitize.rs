@@ -245,12 +245,10 @@ pub fn sanitize_broker_file_name(file_name: &str) -> Result<String, String> {
 
 /// pickTaxProfile: налоговый профиль не затираем пустым (зарплата/год живут только на сервере).
 pub fn pick_tax_profile(incoming: Option<&Value>, existing: Option<&Value>) -> Option<Value> {
-    let incoming_filled = incoming
-        .and_then(Value::as_object)
-        .is_some_and(|o| {
-            (o.get("annualIncome").and_then(Value::as_f64).unwrap_or(0.0) > 0.0)
-                || o.get("taxYear").is_some_and(Value::is_number)
-        });
+    let incoming_filled = incoming.and_then(Value::as_object).is_some_and(|o| {
+        (o.get("annualIncome").and_then(Value::as_f64).unwrap_or(0.0) > 0.0)
+            || o.get("taxYear").is_some_and(Value::is_number)
+    });
     if !incoming_filled {
         return existing.cloned().or_else(|| incoming.cloned());
     }
@@ -462,8 +460,14 @@ mod tests {
             "portfolios": [{ "version": 1 }],
             "statements": []
         });
-        assert!(matches!(validate_backup(&v1).unwrap(), ValidatedBackup::V1(_)));
-        assert!(matches!(validate_backup(&v2).unwrap(), ValidatedBackup::V2(_)));
+        assert!(matches!(
+            validate_backup(&v1).unwrap(),
+            ValidatedBackup::V1(_)
+        ));
+        assert!(matches!(
+            validate_backup(&v2).unwrap(),
+            ValidatedBackup::V2(_)
+        ));
         assert!(validate_backup(&json!({ "formatVersion": 3 })).is_err());
     }
 
@@ -568,7 +572,8 @@ mod tests {
 
     #[test]
     fn restore_keeps_existing_tax_profile_when_incoming_empty() {
-        let existing = json!({ "id": "default", "version": 1, "taxProfile": { "annualIncome": 3_000_000 } });
+        let existing =
+            json!({ "id": "default", "version": 1, "taxProfile": { "annualIncome": 3_000_000 } });
         let incoming = json!({ "id": "default", "version": 1, "title": "Восстановленный" });
         let restored = restore_portfolio_document(Some(&existing), &incoming);
         assert_eq!(restored["title"], "Восстановленный");

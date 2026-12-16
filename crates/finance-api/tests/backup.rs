@@ -50,7 +50,10 @@ async fn full_backup_returns_v2_snapshot() {
     assert_eq!(body["activePortfolioId"], "default");
     assert_eq!(body["portfolios"].as_array().unwrap().len(), 1);
     assert_eq!(body["portfolios"][0]["title"], "Основной");
-    assert_eq!(body["portfolios"][0]["taxProfile"]["annualIncome"], 3_000_000);
+    assert_eq!(
+        body["portfolios"][0]["taxProfile"]["annualIncome"],
+        3_000_000
+    );
     let statements = body["statements"].as_array().unwrap();
     assert_eq!(statements.len(), 1);
     assert_eq!(statements[0]["fileName"], "one.csv");
@@ -145,7 +148,9 @@ async fn import_backup_restores_portfolio_and_replaces_statements() {
     server
         .put("/api/v1/portfolio")
         .add_header("Authorization", bearer(&token))
-        .json(&seed_document(json!({ "id": "default", "version": 1, "title": "Старый" })))
+        .json(&seed_document(
+            json!({ "id": "default", "version": 1, "title": "Старый" }),
+        ))
         .await
         .assert_status_ok();
     server

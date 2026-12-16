@@ -6,8 +6,7 @@ use chrono::Utc;
 use crate::auth::Authenticated;
 use crate::error::{ApiError, ApiResult};
 use crate::import::{
-    merge_pushed_document, restore_portfolio_document, validate_backup,
-    FULL_BACKUP_FORMAT_VERSION,
+    merge_pushed_document, restore_portfolio_document, validate_backup, FULL_BACKUP_FORMAT_VERSION,
 };
 use crate::models::import::{BackupApplyResponse, BackupFullExportResponse, BackupStatementExport};
 use crate::repositories::{PortfolioRepository, StatementRepository};
