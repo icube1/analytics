@@ -36,6 +36,7 @@ impl TestHarness {
         let config = Config {
             bind_addr: "127.0.0.1:0".to_owned(),
             database_url: format!("sqlite://{}?mode=rwc", db_path.display()),
+            data_dir: dir.path().to_path_buf(),
             environment: Environment::Development,
             auth_user: None,
             auth_password: None,

@@ -7,6 +7,8 @@ pub mod db;
 pub mod entitlements;
 pub mod error;
 pub mod import;
+pub mod market_data;
+pub mod merge;
 pub mod migration;
 pub mod models;
 pub mod observability;

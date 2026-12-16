@@ -24,7 +24,9 @@ pub use membership::{MembershipRecord, MembershipRepository, MembershipRole};
 pub use migration_run::{
     MigrationRunRecord, MigrationRunRepository, MigrationRunStatus, MIGRATION_VERSION,
 };
-pub use portfolio::{PortfolioDocumentHead, PortfolioRepository, PortfolioRevisionRecord};
+pub use portfolio::{
+    PortfolioDocumentHead, PortfolioDocumentRecord, PortfolioRepository, PortfolioRevisionRecord,
+};
 pub use session::{ClientKind, CreatedSession, SessionRecord, SessionRepository};
 pub use statement::{StatementRecord, StatementRepository};
 pub use user::{UserRecord, UserRepository};

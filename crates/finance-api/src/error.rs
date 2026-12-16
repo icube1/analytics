@@ -22,6 +22,8 @@ pub enum ApiError {
     NotFound,
     #[error("revision conflict: expected {expected}, found {actual}")]
     RevisionConflict { expected: i64, actual: i64 },
+    #[error("conflict: {message}")]
+    Conflict { message: String },
     #[error("request body is too large")]
     PayloadTooLarge,
     #[error("invalid request: {message}")]
@@ -54,6 +56,7 @@ impl ApiError {
             Self::Forbidden => StatusCode::FORBIDDEN,
             Self::NotFound => StatusCode::NOT_FOUND,
             Self::RevisionConflict { .. } => StatusCode::CONFLICT,
+            Self::Conflict { .. } => StatusCode::CONFLICT,
             Self::PayloadTooLarge => StatusCode::PAYLOAD_TOO_LARGE,
             Self::BadRequest { .. } => StatusCode::BAD_REQUEST,
         }
@@ -68,6 +71,7 @@ impl ApiError {
             Self::Forbidden => "forbidden",
             Self::NotFound => "not_found",
             Self::RevisionConflict { .. } => "revision_conflict",
+            Self::Conflict { .. } => "conflict",
             Self::PayloadTooLarge => "payload_too_large",
             Self::BadRequest { .. } => "bad_request",
             Self::Internal => "internal_error",
@@ -85,6 +89,7 @@ impl ApiError {
             Self::RevisionConflict { expected, actual } => {
                 format!("revision conflict: expected {expected}, found {actual}")
             }
+            Self::Conflict { message } => message.clone(),
             Self::PayloadTooLarge => "request body is too large".to_owned(),
             Self::BadRequest { message } => message.clone(),
             Self::Internal => "internal error".to_owned(),

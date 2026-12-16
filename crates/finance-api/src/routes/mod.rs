@@ -1,5 +1,6 @@
 mod auth;
 mod backup;
+mod benchmark;
 mod billing;
 mod broker_imports;
 mod export;
@@ -20,6 +21,7 @@ pub fn router(state: &AppState) -> Router<AppState> {
     let auth_protected = auth::protected_router().layer(session_layer.clone());
     let protected = Router::new()
         .merge(portfolio::router())
+        .merge(benchmark::router())
         .merge(jobs::router())
         .merge(statements::router())
         .merge(broker_imports::router())

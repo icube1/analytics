@@ -40,3 +40,48 @@ impl PortfolioSyncRequest {
         Ok(())
     }
 }
+
+#[derive(Clone, Debug, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct PortfolioSummary {
+    pub id: String,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub group_id: Option<String>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub title: Option<String>,
+    pub updated_at: String,
+    pub accounts: usize,
+}
+
+#[derive(Clone, Debug, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct PortfolioListResponse {
+    pub portfolios: Vec<PortfolioSummary>,
+}
+
+#[derive(Clone, Debug, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct CreatePortfolioRequest {
+    #[serde(default)]
+    pub id: Option<String>,
+    #[serde(default)]
+    pub title: Option<String>,
+    #[serde(default)]
+    pub group_id: Option<String>,
+}
+
+#[derive(Clone, Debug, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct PortfolioSummaryResponse {
+    pub portfolios: Vec<PortfolioSummary>,
+    pub summary: Value,
+}
+
+#[derive(Clone, Debug, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct AccountDeleteResponse {
+    pub ok: bool,
+    pub portfolio_id: String,
+    pub removed: usize,
+    pub accounts: usize,
+}

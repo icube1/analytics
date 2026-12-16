@@ -9,6 +9,7 @@ use crate::error::ApiError;
 pub struct Config {
     pub bind_addr: String,
     pub database_url: String,
+    pub data_dir: PathBuf,
     pub environment: Environment,
     pub auth_user: Option<String>,
     pub auth_password: Option<String>,
@@ -46,17 +47,17 @@ impl Config {
             _ => Environment::Development,
         };
 
+        let data_dir =
+            PathBuf::from(env::var("FINANCE_API_DATA_DIR").unwrap_or_else(|_| "data".to_owned()));
         let database_url = env::var("FINANCE_API_DATABASE_URL").unwrap_or_else(|_| {
-            let default_path = PathBuf::from(
-                env::var("FINANCE_API_DATA_DIR").unwrap_or_else(|_| "data".to_owned()),
-            )
-            .join("finance-api.db");
+            let default_path = data_dir.join("finance-api.db");
             format!("sqlite://{}?mode=rwc", default_path.display())
         });
 
         Ok(Self {
             bind_addr: env::var("FINANCE_API_BIND").unwrap_or_else(|_| "127.0.0.1:8080".to_owned()),
             database_url,
+            data_dir,
             environment,
             auth_user: env::var("ANALYTICS_AUTH_USER")
                 .ok()

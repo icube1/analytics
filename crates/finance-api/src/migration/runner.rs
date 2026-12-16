@@ -106,7 +106,7 @@ impl MigrationRunner {
             .await?
         {
             let head_row = sqlx::query_as::<_, (i64,)>(
-                "SELECT revision FROM portfolio_documents WHERE household_id = ?1",
+                "SELECT revision FROM portfolio_documents WHERE household_id = ?1 AND portfolio_id = 'default'",
             )
             .bind(scope.household_id().to_string())
             .fetch_optional(&self.pool)
@@ -218,13 +218,15 @@ impl MigrationRunner {
         let household_id = scope.household_id();
         let mut tx = self.pool.begin().await?;
 
-        sqlx::query("INSERT OR IGNORE INTO portfolio_documents (household_id) VALUES (?1)")
-            .bind(household_id.to_string())
-            .execute(&mut *tx)
-            .await?;
+        sqlx::query(
+            "INSERT OR IGNORE INTO portfolio_documents (household_id, portfolio_id) VALUES (?1, 'default')",
+        )
+        .bind(household_id.to_string())
+        .execute(&mut *tx)
+        .await?;
 
         let head_row = sqlx::query_as::<_, (i64,)>(
-            "SELECT revision FROM portfolio_documents WHERE household_id = ?1",
+            "SELECT revision FROM portfolio_documents WHERE household_id = ?1 AND portfolio_id = 'default'",
         )
         .bind(household_id.to_string())
         .fetch_one(&mut *tx)
@@ -235,7 +237,7 @@ impl MigrationRunner {
         sqlx::query(
             "UPDATE portfolio_documents
              SET revision = ?2, updated_at = strftime('%Y-%m-%dT%H:%M:%fZ', 'now')
-             WHERE household_id = ?1",
+             WHERE household_id = ?1 AND portfolio_id = 'default'",
         )
         .bind(household_id.to_string())
         .bind(next_revision)
@@ -244,8 +246,8 @@ impl MigrationRunner {
 
         sqlx::query(
             "INSERT INTO portfolio_revisions
-             (id, household_id, revision, payload_json, idempotency_key)
-             VALUES (?1, ?2, ?3, ?4, ?5)",
+             (id, household_id, portfolio_id, revision, payload_json, idempotency_key)
+             VALUES (?1, ?2, 'default', ?3, ?4, ?5)",
         )
         .bind(revision_id.to_string())
         .bind(household_id.to_string())

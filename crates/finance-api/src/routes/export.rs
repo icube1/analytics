@@ -19,9 +19,11 @@ async fn export_backup(
 ) -> ApiResult<Json<crate::models::import::BackupExportResponse>> {
     let scope = auth.scope();
     let portfolio_repo = PortfolioRepository::new(state.pool().clone());
-    portfolio_repo.ensure_document(scope).await?;
+    portfolio_repo
+        .ensure_document(scope, crate::merge::DEFAULT_PORTFOLIO_ID)
+        .await?;
     let latest = portfolio_repo
-        .get_latest_revision(scope)
+        .get_latest_revision(scope, crate::merge::DEFAULT_PORTFOLIO_ID)
         .await?
         .ok_or(ApiError::NotFound)?;
     let portfolio = serde_json::from_str(&latest.payload_json).map_err(|_| ApiError::Internal)?;

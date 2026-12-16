@@ -168,6 +168,7 @@ async fn billing_webhook_idempotency_is_stable_across_replays() {
     let config = finance_api::config::Config {
         bind_addr: "127.0.0.1:0".to_owned(),
         database_url: format!("sqlite://{}?mode=rwc", db_path.display()),
+        data_dir: dir.path().to_path_buf(),
         environment: finance_api::config::Environment::Development,
         auth_user: None,
         auth_password: None,
@@ -226,6 +227,7 @@ async fn yookassa_reconcile_updates_stale_subscription() {
     let config = finance_api::config::Config {
         bind_addr: "127.0.0.1:0".to_owned(),
         database_url: format!("sqlite://{}?mode=rwc", db_path.display()),
+        data_dir: dir.path().to_path_buf(),
         environment: finance_api::config::Environment::Development,
         auth_user: None,
         auth_password: None,

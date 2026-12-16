@@ -104,6 +104,7 @@ mod tests {
         let config = Config {
             bind_addr: "127.0.0.1:8080".to_owned(),
             database_url: "sqlite://:memory:".to_owned(),
+            data_dir: std::path::PathBuf::from("data"),
             environment: Environment::Production,
             auth_user: Some("owner".to_owned()),
             auth_password: Some("secret".to_owned()),

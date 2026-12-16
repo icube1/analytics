@@ -52,6 +52,15 @@ impl ValidatedBackup {
         }
     }
 
+    /// All portfolio documents in the backup. For v1 this is the single
+    /// legacy document; for v2 it is the full `portfolios` array.
+    pub fn portfolios(&self) -> Vec<&Value> {
+        match self {
+            Self::V1(v) => vec![&v.portfolio],
+            Self::V2(v) => v.portfolios.iter().collect(),
+        }
+    }
+
     /// Единственный документ портфеля для однодокументной модели хранилища.
     /// Для v2 берётся активный портфель (по activePortfolioId) либо первый.
     pub fn primary_portfolio(&self) -> &Value {

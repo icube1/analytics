@@ -2,12 +2,14 @@ use axum::extract::State;
 use axum::routing::{get, post};
 use axum::{Extension, Json, Router};
 use chrono::Utc;
+use serde_json::{json, Value};
 
 use crate::auth::Authenticated;
 use crate::error::{ApiError, ApiResult};
 use crate::import::{
     merge_pushed_document, restore_portfolio_document, validate_backup, FULL_BACKUP_FORMAT_VERSION,
 };
+use crate::merge::{sanitize_portfolio_id, DEFAULT_PORTFOLIO_ID};
 use crate::models::import::{BackupApplyResponse, BackupFullExportResponse, BackupStatementExport};
 use crate::repositories::{PortfolioRepository, StatementRepository};
 use crate::state::AppState;
@@ -19,30 +21,44 @@ pub fn router() -> Router<AppState> {
         .route("/backup", post(push_backup))
 }
 
+/// The portfolio id a backup document belongs to. Missing/empty → "default".
+fn portfolio_id_of(document: &Value) -> String {
+    sanitize_portfolio_id(
+        document
+            .get("id")
+            .and_then(Value::as_str)
+            .unwrap_or(DEFAULT_PORTFOLIO_ID),
+    )
+}
+
+/// Force the document's `id` to the target portfolio id so a tampered backup
+/// cannot write into another portfolio.
+fn with_forced_id(mut document: Value, portfolio_id: &str) -> Value {
+    if let Some(obj) = document.as_object_mut() {
+        obj.insert("id".to_owned(), Value::String(portfolio_id.to_owned()));
+    }
+    document
+}
+
 async fn full_backup(
     State(state): State<AppState>,
     Extension(auth): Extension<Authenticated>,
 ) -> ApiResult<Json<BackupFullExportResponse>> {
     let scope = auth.scope();
     let portfolio_repo = PortfolioRepository::new(state.pool().clone());
-    portfolio_repo.ensure_document(scope).await?;
-    let latest = portfolio_repo
-        .get_latest_revision(scope)
-        .await?
-        .ok_or(ApiError::NotFound)?;
-    let mut document: serde_json::Value =
-        serde_json::from_str(&latest.payload_json).map_err(|_| ApiError::Internal)?;
+    // Empty households still export at least the default portfolio.
+    portfolio_repo
+        .ensure_document(scope, DEFAULT_PORTFOLIO_ID)
+        .await?;
+    let docs = portfolio_repo.list_documents(scope).await?;
 
-    let id = document
-        .get("id")
-        .and_then(serde_json::Value::as_str)
-        .map(str::to_owned)
-        .unwrap_or_else(|| "default".to_owned());
-    if document.get("id").is_none() {
-        if let Some(obj) = document.as_object_mut() {
-            obj.insert("id".to_owned(), serde_json::Value::String(id.clone()));
-        }
-    }
+    let portfolios: Vec<Value> = docs
+        .iter()
+        .map(|record| match &record.payload {
+            Some(payload) => with_forced_id(payload.clone(), &record.head.portfolio_id),
+            None => json!({ "id": record.head.portfolio_id, "version": 1 }),
+        })
+        .collect();
 
     let statement_repo = StatementRepository::new(state.pool().clone());
     let records = statement_repo.list_for_household(scope).await?;
@@ -59,14 +75,15 @@ async fn full_backup(
     Ok(Json(BackupFullExportResponse {
         format_version: FULL_BACKUP_FORMAT_VERSION,
         exported_at: Utc::now().to_rfc3339(),
-        active_portfolio_id: Some(id),
-        portfolios: vec![document],
+        active_portfolio_id: Some(DEFAULT_PORTFOLIO_ID.to_owned()),
+        portfolios,
         statements,
     }))
 }
 
-/// POST /backup/import — восстановление полного снимка: документ перезаписывается,
-/// выписки заменяются (непустой taxProfile сохраняется, если входящий пустой).
+/// POST /backup/import — восстановление полного снимка: каждый портфель из
+/// бекапа перезаписывается (непустой taxProfile сохраняется, если входящий
+/// пустой), отсутствующие на сервере портфели не удаляются, выписки заменяются.
 async fn import_backup(
     State(state): State<AppState>,
     Extension(auth): Extension<Authenticated>,
@@ -78,17 +95,20 @@ async fn import_backup(
     let format_version = backup.format_version();
 
     let portfolio_repo = PortfolioRepository::new(state.pool().clone());
-    let head = portfolio_repo.ensure_document(scope).await?;
-    let existing = portfolio_repo
-        .get_latest_revision(scope)
-        .await?
-        .and_then(|record| serde_json::from_str::<serde_json::Value>(&record.payload_json).ok());
-
-    let restored = restore_portfolio_document(existing.as_ref(), backup.primary_portfolio());
-    let payload = serde_json::to_string(&restored).map_err(|_| ApiError::Internal)?;
-    portfolio_repo
-        .upsert_revision(scope, head.revision, &payload, None)
-        .await?;
+    for document in backup.portfolios() {
+        let portfolio_id = portfolio_id_of(document);
+        let head = portfolio_repo.ensure_document(scope, &portfolio_id).await?;
+        let existing = portfolio_repo
+            .get_latest_revision(scope, &portfolio_id)
+            .await?
+            .and_then(|record| serde_json::from_str::<Value>(&record.payload_json).ok());
+        let restored = restore_portfolio_document(existing.as_ref(), document);
+        let restored = with_forced_id(restored, &portfolio_id);
+        let payload = serde_json::to_string(&restored).map_err(|_| ApiError::Internal)?;
+        portfolio_repo
+            .upsert_revision(scope, &portfolio_id, head.revision, &payload, None)
+            .await?;
+    }
 
     let statement_repo = StatementRepository::new(state.pool().clone());
     statement_repo.delete_all_for_household(scope).await?;
@@ -111,14 +131,15 @@ async fn import_backup(
         ok: true,
         format_version,
         exported_at,
-        portfolios: 1,
+        portfolios: backup.portfolios().len(),
         statements: backup.statements().len(),
     }))
 }
 
 /// POST /backup — пуш из браузера (merge): непустые поля клиента побеждают,
 /// пустые массивы/отсутствующий taxProfile не затирают серверные данные,
-/// выписки только upsert (без удаления отсутствующих).
+/// выписки только upsert (без удаления отсутствующих). Для v1 работает как
+/// раньше (один портфель), для v2 — по каждому портфелю из массива.
 async fn push_backup(
     State(state): State<AppState>,
     Extension(auth): Extension<Authenticated>,
@@ -130,17 +151,20 @@ async fn push_backup(
     let format_version = backup.format_version();
 
     let portfolio_repo = PortfolioRepository::new(state.pool().clone());
-    let head = portfolio_repo.ensure_document(scope).await?;
-    let existing = portfolio_repo
-        .get_latest_revision(scope)
-        .await?
-        .and_then(|record| serde_json::from_str::<serde_json::Value>(&record.payload_json).ok());
-
-    let merged = merge_pushed_document(existing.as_ref(), backup.primary_portfolio());
-    let payload = serde_json::to_string(&merged).map_err(|_| ApiError::Internal)?;
-    portfolio_repo
-        .upsert_revision(scope, head.revision, &payload, None)
-        .await?;
+    for document in backup.portfolios() {
+        let portfolio_id = portfolio_id_of(document);
+        let head = portfolio_repo.ensure_document(scope, &portfolio_id).await?;
+        let existing = portfolio_repo
+            .get_latest_revision(scope, &portfolio_id)
+            .await?
+            .and_then(|record| serde_json::from_str::<Value>(&record.payload_json).ok());
+        let merged = merge_pushed_document(existing.as_ref(), document);
+        let merged = with_forced_id(merged, &portfolio_id);
+        let payload = serde_json::to_string(&merged).map_err(|_| ApiError::Internal)?;
+        portfolio_repo
+            .upsert_revision(scope, &portfolio_id, head.revision, &payload, None)
+            .await?;
+    }
 
     let statement_repo = StatementRepository::new(state.pool().clone());
     for entry in backup.statements() {
@@ -162,7 +186,7 @@ async fn push_backup(
         ok: true,
         format_version,
         exported_at,
-        portfolios: 1,
+        portfolios: backup.portfolios().len(),
         statements: backup.statements().len(),
     }))
 }

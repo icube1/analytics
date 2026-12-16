@@ -5,6 +5,7 @@ use sqlx::SqlitePool;
 use crate::auth::AuthService;
 use crate::billing::{build_billing_service, BillingService};
 use crate::config::Config;
+use crate::market_data::MarketDataService;
 use crate::observability::HttpMetrics;
 use crate::repositories::BillingRepository;
 use crate::worker::JobExecutor;
@@ -19,6 +20,7 @@ struct Inner {
     config: Config,
     auth: AuthService,
     billing: BillingService,
+    market_data: MarketDataService,
     executor: Option<JobExecutor>,
     metrics: Arc<HttpMetrics>,
 }
@@ -34,6 +36,7 @@ impl AppState {
                 pool: pool.clone(),
                 auth: AuthService::new(pool, config.clone()),
                 billing,
+                market_data: MarketDataService::new(&config.data_dir),
                 config,
                 executor: None,
                 metrics: HttpMetrics::new(),
@@ -55,6 +58,7 @@ impl AppState {
                 config: self.config().clone(),
                 auth: AuthService::new(self.pool().clone(), self.config().clone()),
                 billing,
+                market_data: MarketDataService::new(&self.config().data_dir),
                 executor: Some(executor),
                 metrics: Arc::clone(self.metrics()),
             }),
@@ -79,6 +83,10 @@ impl AppState {
 
     pub fn billing(&self) -> &BillingService {
         &self.inner.billing
+    }
+
+    pub fn market_data(&self) -> &MarketDataService {
+        &self.inner.market_data
     }
 
     pub fn billing_repo(&self) -> BillingRepository {
