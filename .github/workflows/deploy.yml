@@ -60,17 +60,15 @@ jobs:
           npm run build:metrics-dashboard
           npm run build
           bash scripts/prepare-standalone.sh
-          rustup target add x86_64-unknown-linux-musl
-          sudo apt-get update && sudo apt-get install -y musl-tools
-          CC_x86_64_unknown_linux_musl=musl-gcc \
-          CARGO_TARGET_X86_64_UNKNOWN_LINUX_MUSL_LINKER=musl-gcc \
-            cargo build --release -p finance-api --target x86_64-unknown-linux-musl
-          if ldd target/x86_64-unknown-linux-musl/release/finance-api >/dev/null 2>&1; then
-            echo "ERROR: finance-api is dynamically linked (expected static musl)" >&2
-            exit 1
-          fi
-          cp target/x86_64-unknown-linux-musl/release/finance-api target/release/finance-api
-          cp target/x86_64-unknown-linux-musl/release/finance-api-migrate target/release/finance-api-migrate
+          docker run --rm -v "$PWD":/src -w /src almalinux:9 bash -ec '
+            dnf install -y gcc make tar gzip curl ca-certificates >/dev/null
+            curl -sSf https://sh.rustup.rs | sh -s -- -y --profile minimal --default-toolchain 1.88.0 >/dev/null
+            export PATH="$HOME/.cargo/bin:$PATH"
+            cargo build --release -p finance-api --bins
+            mkdir -p /src/target/release
+            cp target/release/finance-api target/release/finance-api-migrate /src/target/release/
+          '
+          file target/release/finance-api
           bash scripts/package-platform-release.sh platform-release.tar.gz --skip-build
           PLATFORM_APP_ROOT="$PWD/.platform-local/opt/analytics-platform" \
             bash scripts/deploy-platform-release.sh platform-release.tar.gz --local
