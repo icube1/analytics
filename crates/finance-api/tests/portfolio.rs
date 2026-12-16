@@ -415,3 +415,22 @@ async fn portfolio_routes_require_authentication() {
         .await
         .assert_status(StatusCode::UNAUTHORIZED);
 }
+
+#[tokio::test]
+async fn put_accepts_payloads_above_axum_default_extractor_limit() {
+    let harness = TestHarness::new_with_max_request_bytes(8 * 1024 * 1024).await;
+    let server = TestServer::new(harness.app()).unwrap();
+    let token = harness
+        .login_bearer(&harness.email_a, &harness.password_a)
+        .await;
+
+    // 3 MiB padding: above axum's built-in 2 MiB Json extractor limit, below
+    // max_request_bytes. Large browser pushes must go through, not 413/502.
+    let doc = json!({ "padding": "x".repeat(3 * 1024 * 1024) });
+    let response = server
+        .put("/api/v1/portfolio")
+        .add_header("Authorization", bearer(&token))
+        .json(&seed_document(doc))
+        .await;
+    response.assert_status_ok();
+}

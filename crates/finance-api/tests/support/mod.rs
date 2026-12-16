@@ -30,7 +30,7 @@ pub struct TestHarness {
 }
 
 impl TestHarness {
-    pub async fn new() -> Self {
+    pub async fn new_with_max_request_bytes(max_request_bytes: usize) -> Self {
         let dir = tempdir().expect("tempdir");
         let db_path = dir.path().join("test.db");
         let config = Config {
@@ -48,7 +48,7 @@ impl TestHarness {
             yookassa: YooKassaConfig::default(),
             session_ttl: chrono::Duration::hours(1),
             session_cookie_secure: false,
-            max_request_bytes: 1024 * 1024,
+            max_request_bytes,
             db_max_connections: 2,
             db_acquire_timeout: Duration::from_secs(5),
             worker_concurrency: 1,
@@ -132,6 +132,10 @@ impl TestHarness {
             email_b,
             _dir: dir,
         }
+    }
+
+    pub async fn new() -> Self {
+        Self::new_with_max_request_bytes(1024 * 1024).await
     }
 
     pub fn app(&self) -> axum::Router {

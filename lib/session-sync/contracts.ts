@@ -88,7 +88,7 @@ export async function parseSessionApiError(
   response: Response,
 ): Promise<SessionApiError> {
   let code = "unknown_error";
-  let message = response.statusText || "request failed";
+  let message = response.statusText || `Ошибка сервера (${response.status})`;
   let details: RevisionConflictDetails | undefined;
 
   try {

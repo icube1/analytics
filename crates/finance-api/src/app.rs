@@ -2,7 +2,7 @@ use std::sync::Arc;
 use std::time::Duration;
 
 use axum::body::Body;
-use axum::extract::State;
+use axum::extract::{DefaultBodyLimit, State};
 use axum::http::Request;
 use axum::middleware::{from_fn_with_state, Next};
 use axum::response::Response;
@@ -20,6 +20,11 @@ pub fn build_app(state: AppState) -> axum::Router {
     let max_bytes = state.config().max_request_bytes;
     let metrics = Arc::clone(state.metrics());
     routes::router(&state)
+        // Axum's Json extractor has its own hard-coded 2 MiB default limit that
+        // is independent of RequestBodyLimitLayer; align it with max_request_bytes
+        // so large portfolios (>2 MiB full backups/pushes) are not rejected with
+        // 413 (which nginx turns into a broken-pipe 502).
+        .layer(DefaultBodyLimit::max(max_bytes))
         .layer(RequestBodyLimitLayer::new(max_bytes))
         .layer(TraceLayer::new_for_http())
         .layer(from_fn_with_state(metrics, record_http_metrics))
