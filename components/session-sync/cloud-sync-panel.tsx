@@ -27,7 +27,7 @@ export function CloudSyncPanel() {
       <div className="flex items-start justify-between gap-4">
         <div>
           <h3 className="font-medium text-zinc-900 dark:text-zinc-100">
-            Облачная синхронизация (эксперимент)
+            Синхронизация с сервером
           </h3>
           <p className="mt-1 text-zinc-600 dark:text-zinc-300">
             {CLOUD_SYNC_PRIVACY_COPY}
@@ -37,24 +37,28 @@ export function CloudSyncPanel() {
           type="button"
           role="switch"
           aria-checked={enabled}
+          aria-label="Синхронизация с сервером"
           onClick={toggle}
-          className={`relative h-7 w-12 shrink-0 rounded-full transition-colors ${
-            enabled ? "bg-indigo-600" : "bg-zinc-300 dark:bg-zinc-600"
+          className={`relative inline-flex h-6 w-11 shrink-0 cursor-pointer items-center rounded-full border transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-indigo-400 focus-visible:ring-offset-2 dark:focus-visible:ring-offset-zinc-900 ${
+            enabled
+              ? "border-indigo-600 bg-indigo-600"
+              : "border-zinc-300 bg-zinc-200 dark:border-zinc-600 dark:bg-zinc-700"
           }`}
         >
           <span
-            className={`absolute top-0.5 h-6 w-6 rounded-full bg-white transition-transform ${
-              enabled ? "translate-x-5" : "translate-x-0.5"
+            aria-hidden="true"
+            className={`pointer-events-none block h-5 w-5 rounded-full bg-white shadow-sm transition-transform ${
+              enabled ? "translate-x-[22px]" : "translate-x-0.5"
             }`}
           />
         </button>
       </div>
-      <p className="mt-3 text-xs text-zinc-500">
+      <p className="mt-3 text-xs text-zinc-500 dark:text-zinc-400">
         {enabled
           ? isAuthenticated
-            ? "Синхронизация активна для текущей сессии."
-            : "Включено — войдите, чтобы начать синхронизацию."
-          : "По умолчанию используется локальный бэкап через Next.js."}
+            ? "Включена — данные синхронизируются между устройствами."
+            : "Включена — войдите, чтобы синхронизировать данные."
+          : "Выключена — данные хранятся только в этом браузере."}
       </p>
     </section>
   );

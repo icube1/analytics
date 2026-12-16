@@ -154,7 +154,8 @@ describe("computeShockScenarios", () => {
     expect(withDebt?.verdict).toBe("warn"); // 5 мес.
     const rateHike = scenarios.find((s) => s.id === "rate-hike");
     expect(rateHike).toBeDefined();
-    expect(rateHike?.summary).toContain("3 п.п.");
+    expect(rateHike?.label).toContain("3%");
+    expect(rateHike?.summary).toContain("вырастут");
   });
 
   it("marks thin reserves as critical", () => {

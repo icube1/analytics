@@ -281,14 +281,14 @@ export function computeShockScenarios(args: {
     summary:
       incomeLoss === Number.POSITIVE_INFINITY
         ? "Обязательные расходы не заданы — укажите их, чтобы оценить запас прочности."
-        : `Ликвидности хватит на ${incomeLoss.toFixed(1)} мес. обязательных расходов (цель — от 3 до 6 мес.).`,
+        : `Подушки хватит на ${incomeLoss.toFixed(1)} мес. обязательных расходов (ориентир — 3–6 мес.).`,
   });
 
   const withDebtBurn = mandatory + debtService;
   const incomeLossWithDebt = monthsCovered(reserves, withDebtBurn);
   scenarios.push({
     id: "income-loss-with-debt",
-    label: "Потеря дохода + долг",
+    label: "Потеря дохода с кредитами",
     verdict:
       incomeLossWithDebt >= 6
         ? "ok"
@@ -297,12 +297,10 @@ export function computeShockScenarios(args: {
           : "critical",
     summary:
       debtService <= 0
-        ? "Долговых платежей нет — сценарий совпадает с потерей дохода."
-        : `С учётом долговых платежей (${formatRub0(
+        ? "Платежей по кредитам нет — сценарий совпадает с потерей дохода."
+        : `С учётом платежей по кредитам (${formatRub0(
             debtService,
-          )}/мес.) резерва хватит на ${incomeLossWithDebt.toFixed(
-            1,
-          )} мес.`,
+          )}/мес.) подушки хватит на ${incomeLossWithDebt.toFixed(1)} мес.`,
   });
 
   if (args.debtBalance > 0) {
@@ -319,13 +317,11 @@ export function computeShockScenarios(args: {
             : "ok";
     scenarios.push({
       id: "rate-hike",
-      label: "Ставки выше на 3 п.п.",
+      label: "Ставка по кредитам вырастет на 3%",
       verdict,
-      summary: `При рефинансировании под ставку +3 п.п. проценты вырастут примерно на ${formatRub0(
+      summary: `Платежи по кредитам вырастут примерно на ${formatRub0(
         extraMonthly,
-      )}/мес. (сейчас средневзвешенная ставка ${args.weightedAnnualRate.toFixed(
-        1,
-      )}%).`,
+      )} в месяц.`,
     });
   }
 
@@ -340,13 +336,9 @@ export function computeShockScenarios(args: {
         : remainingAfterShock >= mandatory * 0.5
           ? "warn"
           : "critical",
-    summary: `Разовый расход ~${formatRub0(
+    summary: `Непредвиденный расход ~${formatRub0(
       shock,
-    )} оставит ${formatRub0(
-      Math.max(remainingAfterShock, 0),
-    )} ликвидности — это ${formatRub0(
-      mandatory,
-    )}/мес. обязательных трат.`,
+    )} оставит ${formatRub0(Math.max(remainingAfterShock, 0))} подушки.`,
   });
 
   return scenarios;
@@ -418,15 +410,15 @@ export function computeResilienceVerdict(
     const months = snapshot.liquid.total / mandatory;
     if (months < 3) {
       recommendations.push(
-        `Доведите ликвидный резерв до 3 мес. обязательных расходов (сейчас ${months.toFixed(
+        `Доведите подушку до 3 месяцев обязательных расходов (сейчас ${months.toFixed(
           1,
         )} мес.).`,
       );
     } else if (months < 6) {
       recommendations.push(
-        `Резерв покрывает ${months.toFixed(
+        `Подушки хватает на ${months.toFixed(
           1,
-        )} мес. — хороший уровень, целевой ориентир 6 мес. при нестабильном доходе.`,
+        )} мес. — хороший уровень, цель 6 мес. при нестабильном доходе.`,
       );
     }
   }
@@ -435,7 +427,7 @@ export function computeResilienceVerdict(
     recommendations.push(
       `Есть дорогой долг (${formatRub0(
         snapshot.debt.highInterestBalance,
-      )} под ставку ≥ ${HIGH_INTEREST_RATE_THRESHOLD}%) — его стоит гасить в приоритете.`,
+      )} под ставку ≥ ${HIGH_INTEREST_RATE_THRESHOLD}%) — его стоит гасить в первую очередь.`,
     );
   }
 
@@ -462,19 +454,19 @@ export function computeResilienceVerdict(
     if (months >= 6) {
       level = "strong";
       title = "Подушка крепкая";
-      summary = `Ликвидность покрывает ${months.toFixed(1)} мес. обязательных расходов.`;
+      summary = `Подушки хватит на ${months.toFixed(1)} мес. обязательных расходов.`;
     } else if (months >= 3) {
       level = "ok";
       title = "Подушка достаточная";
-      summary = `Ликвидность покрывает ${months.toFixed(1)} мес. обязательных расходов.`;
+      summary = `Подушки хватит на ${months.toFixed(1)} мес. обязательных расходов.`;
     } else if (months > 0) {
       level = "thin";
       title = "Подушка тонкая";
-      summary = `Ликвидности хватит на ${months.toFixed(1)} мес. — меньше 3-месячного минимума.`;
+      summary = `Подушки хватит на ${months.toFixed(1)} мес. — это меньше 3-месячного минимума.`;
     } else {
       level = "critical";
       title = "Подушки нет";
-      summary = "Ликвидный резерв нулевой — любой сбой дохода сразу бьёт по бюджету.";
+      summary = "Свободных денег нет — любой перерыв в доходах сразу бьёт по бюджету.";
     }
   } else {
     level = "ok";

@@ -148,7 +148,7 @@ function VerdictHeader({
         <span className="text-zinc-500 dark:text-zinc-400">₽/мес</span>
       </label>
       <p className="mt-1 text-xs text-zinc-500 dark:text-zinc-400">
-        От этого зависят покрытие в месяцах и шок-сценарии. Сохраняется локально.
+        Сколько вы тратите в месяц на обязательное: жильё, еду, кредиты.
       </p>
     </section>
   );
@@ -162,9 +162,15 @@ function DebtStructureSection({
   const { debt } = snapshot;
   if (!snapshot.hasDebt) {
     return (
-      <EmptyHint title="Структура долгов пуста">
-        Добавьте долги в «Другие активы»: ипотеку/кредит как привязку к активу
-        или отдельное обязательство — появятся остатки, платежи и средняя ставка.
+      <EmptyHint title="Долгов пока нет">
+        Долги берутся из раздела «Другие активы» на вкладке{" "}
+        <a
+          href="/investments"
+          className="font-medium text-indigo-600 underline-offset-2 hover:underline dark:text-indigo-300"
+        >
+          «Инвестиции»
+        </a>
+        . Добавьте там кредит или ипотеку — появятся остаток, платёж и ставка.
       </EmptyHint>
     );
   }
@@ -173,6 +179,16 @@ function DebtStructureSection({
 
   return (
     <div>
+      <p className="mb-3 text-xs text-zinc-500 dark:text-zinc-400">
+        Долги берутся из раздела «Другие активы» на вкладке{" "}
+        <a
+          href="/investments"
+          className="font-medium text-indigo-600 underline-offset-2 hover:underline dark:text-indigo-300"
+        >
+          «Инвестиции»
+        </a>
+        .
+      </p>
       <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
         <StatCard
           label="Остаток долга"
@@ -187,14 +203,16 @@ function DebtStructureSection({
         <StatCard
           label="Средняя ставка"
           value={`${debt.weightedAnnualRate.toFixed(1)}%`}
-          hint="Взвешенная по остатку"
-          tone={debt.weightedAnnualRate >= HIGH_INTEREST_RATE_THRESHOLD ? "warning" : "default"}
+          tone={
+            debt.weightedAnnualRate >= HIGH_INTEREST_RATE_THRESHOLD
+              ? "warning"
+              : "default"
+          }
         />
         <StatCard
-          label="Дорогой долг (≥15%)"
+          label="Дорогие долги"
           value={formatRub0(debt.highInterestBalance)}
           tone={debt.highInterestBalance > 0 ? "expense" : "income"}
-          hint="Остаток под высокую ставку"
         />
       </div>
 
@@ -245,9 +263,8 @@ function DebtStructureSection({
 
       {debt.highInterestBalance > 0 && (
         <p className="mt-3 rounded-lg border border-rose-200 bg-rose-50 px-3 py-2 text-xs text-rose-800 dark:border-rose-900 dark:bg-rose-950/40 dark:text-rose-200">
-          {formatRub0(debt.highInterestBalance)} под ставку ≥{" "}
-          {HIGH_INTEREST_RATE_THRESHOLD}% — это дороже типичной доходности
-          портфеля, такой долг выгоднее гасить в приоритете.
+          Процент по этим долгам выше, чем обычно приносит портфель, — их
+          выгодно гасить первыми.
         </p>
       )}
     </div>
@@ -269,8 +286,8 @@ function DebtHistorySection({
     <div>
       {debtHistory.length < 2 ? (
         <EmptyHint title="История долга короткая">
-          Загрузите ещё отчёты брокера или меняйте долги в «Других активах» —
-          точки истории накопятся, и график погашения оживёт.
+          Загрузите ещё отчёты брокера или меняйте сумму долга — когда
+          наберётся хотя бы две точки, появится график погашения.
         </EmptyHint>
       ) : (
         <>
@@ -306,8 +323,7 @@ function DebtHistorySection({
           </div>
           {snapshot.debtPaid > 0 && (
             <p className="mt-2 text-xs text-emerald-700 dark:text-emerald-400">
-              С первого наблюдения погашено {formatRub0(snapshot.debtPaid)} тела
-              долга.
+              С начала наблюдений погашено {formatRub0(snapshot.debtPaid)}.
             </p>
           )}
         </>
@@ -474,15 +490,14 @@ export function ResilienceDashboard() {
     <main className="mx-auto flex w-full max-w-7xl flex-1 flex-col gap-6 px-4 py-6 sm:px-6 lg:py-8">
       <header className="max-w-3xl">
         <p className="text-xs font-semibold uppercase tracking-wide text-indigo-600 dark:text-indigo-300">
-          Устойчивость · финансовый щит
+          Устойчивость
         </p>
         <h1 className="mt-2 text-2xl font-semibold tracking-tight text-zinc-900 dark:text-zinc-50 sm:text-3xl">
-          Подушка, долг и сценарии шока
+          Запас прочности
         </h1>
         <p className="mt-2 text-sm leading-relaxed text-zinc-600 dark:text-zinc-300">
-          Оценка строится на реальных данных портфеля: ликвидность брокера и
-          вкладов, структура долга, доход из «Счетов и налогов». Ничего не
-          выдумывается и не отправляется на сервер.
+          На сколько месяцев хватит подушки, какую нагрузку дают кредиты и что
+          будет, если потерять доход.
         </p>
       </header>
 
@@ -497,19 +512,14 @@ export function ResilienceDashboard() {
           <ul className="mt-3 list-disc space-y-1 pl-5 text-sm text-zinc-600 dark:text-zinc-300">
             <li>
               Загрузите отчёт брокера на вкладке «Инвестиции» — появится
-              ликвидная подушка.
+              подушка.
             </li>
             <li>
-              Добавьте вклады в «Другие активы» — они считаются ликвидным
-              резервом.
+              Добавьте вклады и долги в «Другие активы» (там же, в
+              «Инвестициях»).
             </li>
             <li>
-              Укажите годовой доход в «Счета и налоги» — включится долговая
-              нагрузка.
-            </li>
-            <li>
-              Добавьте долги в «Другие активы» — появится структура и история
-              долга.
+              Укажите доход в «Счетах и налогах» — появится долговая нагрузка.
             </li>
           </ul>
         </div>
@@ -525,7 +535,7 @@ export function ResilienceDashboard() {
         <StatCard
           label="Ликвидный резерв"
           value={formatRub0(snapshot.liquid.total)}
-          hint={`брокер ${formatRub0(snapshot.liquid.brokerCash)} + вклады ${formatRub0(snapshot.liquid.depositLiquidity)}`}
+          hint="свободные деньги на брокерском счёте и вкладах"
           tone="accent"
         />
         <StatCard
@@ -533,7 +543,7 @@ export function ResilienceDashboard() {
           value={monthsLabel(monthsCovered)}
           hint={
             mandatory > 0
-              ? `${formatRub0(mandatory)} обязательных трат/мес`
+              ? `при расходах ${formatRub0(mandatory)} в месяц`
               : "Укажите обязательные расходы выше"
           }
           tone={
@@ -551,7 +561,7 @@ export function ResilienceDashboard() {
           value={debtRatioPercent != null ? `${debtRatioPercent.toFixed(0)}%` : "—"}
           hint={
             snapshot.debtLoad.verdict !== "unknown"
-              ? `${snapshot.debtLoad.label} · платежи ${formatRub0(snapshot.debt.monthlyPayment)} / доход ${formatRub0(snapshot.monthlyIncome)}`
+              ? `${snapshot.debtLoad.label} · платежи ${formatRub0(snapshot.debt.monthlyPayment)} из дохода ${formatRub0(snapshot.monthlyIncome)} в месяц`
               : snapshot.debtLoad.label
           }
           tone={
@@ -567,7 +577,7 @@ export function ResilienceDashboard() {
         <StatCard
           label="Чистый капитал"
           value={formatRub0(snapshot.netWorth)}
-          hint={`активы ${formatRub0(snapshot.totalAssets)} − долг ${formatRub0(snapshot.debt.totalBalance)}`}
+          hint="все активы минус долги"
         />
       </section>
 
@@ -580,18 +590,18 @@ export function ResilienceDashboard() {
 
       <Section
         title="Структура долгов"
-        hint="Остатки, платежи и ставки; дорогой долг (≥15% годовых) подсвечен"
+        hint="Кредиты и ипотека из «Других активов»"
       >
         <DebtStructureSection snapshot={snapshot} />
       </Section>
 
-      <Section title="История долга" hint="Остаток по снапшотам портфеля">
+      <Section title="История долга" hint="Как менялась сумма долга со временем">
         <DebtHistorySection snapshot={snapshot} />
       </Section>
 
       <Section
         title="Шок-сценарии"
-        hint="Сколько месяцев продержится подушка при разных ударах"
+        hint="Что будет с подушкой, если потерять доход или вырастут ставки"
       >
         <ShockScenariosSection scenarios={scenarios} />
       </Section>
