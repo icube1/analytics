@@ -158,6 +158,9 @@ export async function savePortfolioDocument(
       patch.forecastPlans !== undefined
         ? patch.forecastPlans
         : current.forecastPlans,
+    taxProfile: patch.taxProfile
+      ? { ...(current.taxProfile ?? {}), ...patch.taxProfile }
+      : current.taxProfile,
   });
 
   return writeStoredDocument(next);

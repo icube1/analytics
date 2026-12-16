@@ -48,6 +48,28 @@ export function replaceAllStatementsOnDisk(
   }
 }
 
+/** Содержимое всех CSV-выписок с диска (сырые файлы, не распарсенные). */
+export function readAllStatementFiles(): { fileName: string; content: string }[] {
+  const dir = ensureStatementsDir();
+  return listStatementFiles().map((fileName) => ({
+    fileName,
+    content: fs.readFileSync(path.join(dir, fileName), "utf-8"),
+  }));
+}
+
+/**
+ * Добавляет/обновляет выписки, НЕ удаляя остальные файлы на диске.
+ * Используется при обычном сохранении (пуше) из браузера, где список
+ * выписок может быть неполным — удаление только явное (DELETE /api/statements).
+ */
+export function upsertStatementsOnDisk(
+  records: { fileName: string; content: string }[],
+): void {
+  for (const record of records) {
+    saveStatementFile(record.fileName, record.content);
+  }
+}
+
 export function loadStatementsFromDisk() {
   ensureStatementsDir();
 

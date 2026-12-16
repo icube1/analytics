@@ -3,7 +3,7 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import {
   downloadAnalyticsBackup,
-  exportAnalyticsBackup,
+  exportFullBackup,
   importAnalyticsBackup,
   parseBackupFile,
   readLastBackupAt,
@@ -42,13 +42,16 @@ export function DataBackupMenu() {
     setStatus("working");
     setMessage(null);
     try {
-      const backup = await exportAnalyticsBackup();
+      const backup = await exportFullBackup();
       downloadAnalyticsBackup(backup);
       markBackupCompleted(backup.exportedAt);
       setLastBackupAt(backup.exportedAt);
-      void syncBackupToServer();
       setStatus("success");
-      setMessage("Файл бэкапа скачан");
+      setMessage(
+        backup.formatVersion === 2 && backup.portfolios.length > 1
+          ? `Файл бэкапа скачан: ${backup.portfolios.length} портфеля, ${backup.statements.length} выписок`
+          : "Файл бэкапа скачан",
+      );
     } catch (error) {
       setStatus("error");
       setMessage(
@@ -99,9 +102,9 @@ export function DataBackupMenu() {
             Резервная копия
           </p>
           <p className="mt-1 text-xs leading-relaxed text-zinc-500">
-            Сохраняет инвестиции, сценарии, трекинг и выписки в один JSON-файл.
-            При локальном запуске копия также пишется в{" "}
-            <span className="font-mono">data/backups/</span>.
+            Полная копия всех портфелей, налогового профиля и выписок в один
+            JSON-файл. Снимок собирается на сервере, поэтому в файл попадает всё,
+            независимо от текущего браузера.
           </p>
 
           <p className="mt-3 text-[11px] text-zinc-400">
